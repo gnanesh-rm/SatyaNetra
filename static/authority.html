@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SatyaNetra — Authority Portal</title>
+<meta name="description" content="Register public works, draw the site on satellite imagery, and audit contractors with Sentinel-2 evidence.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+          sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+        },
+        colors: { obsidian: '#0D0A09', alabaster: '#F4F0E8', gold: '#C9A96E', emerald: '#2E6F40', crimson: '#A82828' }
+      }
+    }
+  };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+  /* Leaflet.draw 1.0.4 reads an undeclared global `type` in its area helper; declaring it prevents a ReferenceError. */
+  window.type = window.type || "";
+</script>
+<style>
+  :root {
+    --obsidian: #0D0A09; --alabaster: #F4F0E8; --gold: #C9A96E; --emerald: #2E6F40; --crimson: #A82828;
+    --line-d: #2A221F; --line-l: #D5CCC0;
+  }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { background: var(--obsidian); color: var(--alabaster); font-family: 'Space Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  *, *::before, *::after { border-radius: 0; }
+  ::selection { background: var(--gold); color: var(--obsidian); }
+  body.map-open { overflow: hidden; }
+  body.map-open header.site-nav { display: none; }
+
+  .band-dark { background: var(--obsidian); color: var(--alabaster); }
+  .band-light { background: var(--alabaster); color: var(--obsidian); }
+  .display { font-family: 'Cormorant Garamond', Georgia, serif; text-transform: uppercase; font-weight: 700; letter-spacing: -0.02em; line-height: 0.88; }
+  .serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.28em; text-transform: uppercase; }
+
+  /* Pills */
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; border: 1px solid; padding: .625rem 1.5rem; letter-spacing: .2em; text-transform: uppercase; font-size: .75rem; font-weight: 500; background: transparent; cursor: pointer; transition: color .3s ease, border-color .25s ease, opacity .25s ease; white-space: nowrap; position: relative; overflow: hidden; isolation: isolate; text-decoration: none; }
+  .pill::before { content: ""; position: absolute; inset: -1px; z-index: -1; transform: translateY(101%); transition: transform .5s cubic-bezier(.2,.7,.1,1); }
+  .pill-gold { border-color: var(--gold); color: var(--gold); }
+  .pill-gold::before { background: var(--gold); }
+  .pill-gold:hover:not(:disabled) { color: var(--obsidian); }
+  .pill-ink { border-color: var(--obsidian); color: var(--obsidian); }
+  .pill-ink::before { background: var(--obsidian); }
+  .pill-ink:hover:not(:disabled) { color: var(--alabaster); }
+  .pill:hover:not(:disabled)::before { transform: translateY(0); }
+  .pill:disabled { opacity: .35; cursor: not-allowed; }
+  .pill-sm { padding: .45rem 1.1rem; font-size: .68rem; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+  .badge { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: .66rem; letter-spacing: .2em; text-transform: uppercase; padding: .3rem .6rem; border: 1px solid transparent; line-height: 1; }
+  .badge-released { background: var(--emerald); color: var(--alabaster); }
+  .badge-frozen { background: var(--crimson); color: var(--alabaster); }
+  .badge-pending { border-color: currentColor; background: transparent; opacity: .75; }
+
+  /* Form */
+  .lbl { display: block; font-family: 'JetBrains Mono', monospace; font-size: .68rem; letter-spacing: .2em; text-transform: uppercase; color: #6b5f55; margin-bottom: .55rem; }
+  .fld { width: 100%; background: transparent; border: 1px solid var(--line-l); padding: .85rem 1rem; font-family: 'Space Grotesk', sans-serif; font-size: .95rem; color: var(--obsidian); transition: border-color .25s ease, background-color .25s ease; color-scheme: light; }
+  .fld::placeholder { color: #9a8d80; }
+  .fld:hover { border-color: #b3a794; }
+  .fld:focus { outline: none; border-color: var(--obsidian); background: #FAF7F1; }
+  .fld:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  select.fld { appearance: none; -webkit-appearance: none; padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%230D0A09' stroke-width='1.2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 1rem center; }
+  .msg { border: 1px solid; padding: 1rem 1.25rem; font-size: .95rem; line-height: 1.5; }
+  .msg-error { border-color: var(--crimson); color: #7d1c1c; }
+  .msg-ok { border-color: var(--emerald); color: #1f4d2c; }
+
+  /* Map */
+  #mapHost { position: relative; height: 640px; }
+  @media (max-width: 767px) { #mapHost { height: 480px; } }
+  #mapShell { position: absolute; inset: 0; isolation: isolate; border: 1px solid var(--obsidian); background: #080606; }
+  #mapShell.expanded { position: fixed; inset: 0; z-index: 100; border: 0; }
+  #map { position: absolute; inset: 0; background: #080606; font-family: 'Space Grotesk', sans-serif; }
+  .map-bar { position: absolute; top: 12px; left: 12px; right: 64px; max-width: 560px; z-index: 1200; }
+  .map-bar-row { display: flex; background: var(--obsidian); border: 1px solid var(--line-d); }
+  .map-bar input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--alabaster); padding: .8rem 1rem; font-family: 'Space Grotesk', sans-serif; font-size: .9rem; }
+  .map-bar input::placeholder { color: #8a7d70; }
+  .map-bar input:focus { outline: none; }
+  .map-bar-row:focus-within { border-color: var(--gold); }
+  .map-bar button.mb { background: transparent; border: 0; border-left: 1px solid var(--line-d); color: var(--gold); font-family: 'JetBrains Mono', monospace; font-size: .66rem; letter-spacing: .18em; text-transform: uppercase; padding: 0 1rem; cursor: pointer; transition: background-color .25s ease, color .25s ease; }
+  .map-bar button.mb:hover { background: var(--gold); color: var(--obsidian); }
+  .map-results { background: var(--obsidian); border: 1px solid var(--line-d); border-top: 0; max-height: 260px; overflow-y: auto; }
+  .map-results button { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--line-d); color: #E6DFD2; padding: .75rem 1rem; font-size: .85rem; line-height: 1.4; cursor: pointer; }
+  .map-results button:first-child { border-top: 0; }
+  .map-results button:hover, .map-results button:focus-visible { background: #1b1411; color: var(--gold); outline: none; }
+  .map-results p { padding: .8rem 1rem; color: #8a7d70; font-size: .85rem; }
+  .map-hint { position: absolute; left: 12px; bottom: 12px; z-index: 1100; background: var(--obsidian); border: 1px solid var(--line-d); color: #B9AEA0; padding: .6rem .85rem; font-family: 'JetBrains Mono', monospace; font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; max-width: calc(100% - 90px); }
+  .leaflet-bar { border: 1px solid var(--line-d) !important; box-shadow: none !important; border-radius: 0 !important; }
+  .leaflet-bar a, .leaflet-bar a:hover { border-radius: 0 !important; background-color: var(--obsidian); color: var(--gold); border-bottom: 1px solid var(--line-d); }
+  .leaflet-bar a:hover { background-color: #1b1411; }
+  .leaflet-draw-toolbar a { background-color: var(--obsidian); background-blend-mode: normal; filter: invert(0); }
+  .leaflet-draw-actions a { background: var(--obsidian) !important; color: var(--gold) !important; border-color: var(--line-d) !important; font-family: 'JetBrains Mono', monospace; font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; }
+  .leaflet-container .leaflet-control-attribution { background: rgba(13,10,9,.82); color: #8a7d70; font-size: 10px; }
+  .leaflet-container .leaflet-control-attribution a { color: var(--gold); }
+  body.map-open #regWrap { z-index: 200 !important; }
+
+  /* Dark ledger */
+  .dl-row { display: grid; gap: 1rem 2rem; padding: 1.6rem 1rem; border-top: 1px solid var(--line-d); cursor: pointer; grid-template-columns: 1fr; align-items: center; transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.1,1), background-color .3s ease; }
+  .dl-row:last-child { border-bottom: 1px solid var(--line-d); }
+  .dl-row:hover, .dl-row.is-sel { background: #15100E; }
+  .dl-row.is-sel { box-shadow: inset 2px 0 0 var(--gold); }
+  .dl-row.pre { opacity: 0; transform: translateY(28px); }
+  .dl-head { display: none; grid-template-columns: 2.4fr 1.6fr 1.1fr 1.3fr auto; gap: 2rem; padding: 0 1rem 1rem; }
+  @media (min-width: 900px) { .dl-row { grid-template-columns: 2.4fr 1.6fr 1.1fr 1.3fr auto; } .dl-head { display: grid; } }
+
+  /* Hero */
+  .hero-line { display: block; overflow: hidden; padding-bottom: .04em; }
+  .hero-line > span { display: block; transform: translateY(105%); animation: rise 1.1s cubic-bezier(.2,.7,.1,1) forwards; }
+  .hero-line:nth-child(2) > span { animation-delay: .14s; }
+  .hero-line:nth-child(3) > span { animation-delay: .28s; }
+  @keyframes rise { to { transform: translateY(0); } }
+  .eye-ring { transform-origin: 300px 300px; animation: slowspin 120s linear infinite; }
+  @keyframes slowspin { to { transform: rotate(360deg); } }
+  .hero-fade { opacity: 0; transform: translateY(20px); animation: fadeup 1.1s cubic-bezier(.2,.7,.1,1) forwards; animation-delay: var(--d, 0s); }
+  @keyframes fadeup { to { opacity: 1; transform: none; } }
+
+  .reveal { opacity: 0; transition: opacity 1s ease; }
+  .reveal.in { opacity: 1; }
+
+  /* Scan bar */
+  .scan-track { position: relative; height: 1px; background: var(--line-d); overflow: hidden; }
+  .scan-track::after { content: ""; position: absolute; top: -1px; left: 0; height: 3px; width: 22%; background: var(--gold); animation: sweep 1.6s cubic-bezier(.6,0,.4,1) infinite; }
+  @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(460%); } }
+  .scan-seg { transition: color .4s ease; color: #6b5f55; }
+  .scan-seg.on { color: var(--gold); }
+
+  /* Slider */
+  #cmp { touch-action: none; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+  #cmp img { pointer-events: none; }
+  .knob { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 1px solid var(--gold); border-radius: 9999px !important; background: rgba(13,10,9,.88); color: var(--gold); display: flex; align-items: center; justify-content: center; font-size: .8rem; letter-spacing: -2px; }
+  .tab { font-family: 'JetBrains Mono', monospace; font-size: .7rem; letter-spacing: .22em; text-transform: uppercase; padding: .85rem 1.25rem; border: 0; border-bottom: 1px solid var(--line-d); background: transparent; color: #8a7d70; cursor: pointer; transition: color .25s ease, border-color .25s ease; }
+  .tab:hover:not(:disabled) { color: var(--alabaster); }
+  .tab[aria-selected="true"] { color: var(--gold); border-bottom: 2px solid var(--gold); }
+  .tab:disabled { opacity: .3; cursor: not-allowed; }
+
+  /* Rail */
+  .rail { display: flex; height: 14px; border: 1px solid var(--obsidian); }
+  .rail > div { border-right: 1px solid var(--obsidian); transition: background-color .6s ease; }
+  .rail > div:last-child { border-right: 0; }
+  .seg-released { background: var(--emerald); }
+  .seg-frozen { background: var(--crimson); }
+  .seg-pending { background: transparent; }
+  .hash { font-family: 'JetBrains Mono', monospace; font-size: .85rem; word-break: break-all; line-height: 1.7; }
+
+  /* Text motion */
+  .ln { display: block; overflow: hidden; padding: .05em 0 .09em; margin: -.05em 0 -.09em; }
+  .w { display: inline-block; transform: translateY(115%) rotate(5deg); transform-origin: 0 100%; transition: transform 1.15s cubic-bezier(.2,.7,.1,1); transition-delay: calc(var(--i, 0) * 70ms); will-change: transform; }
+  .split.in .w { transform: none; }
+  .ey { opacity: 0; letter-spacing: .5em; transform: translateY(10px); transition: opacity .9s ease, letter-spacing 1.5s cubic-bezier(.2,.7,.1,1), transform .9s cubic-bezier(.2,.7,.1,1); }
+  .ey.in { opacity: 1; letter-spacing: .28em; transform: none; }
+  .fx { opacity: 0; transform: translateY(22px); filter: blur(6px); transition: opacity 1s ease, transform 1s cubic-bezier(.2,.7,.1,1), filter 1s ease; transition-delay: var(--d, 0ms); }
+  .fx.in { opacity: 1; transform: none; filter: none; }
+  .sw { opacity: .16; }
+
+  /* Scroll graphics */
+  .gfx { position: absolute; pointer-events: none; z-index: 0; will-change: transform; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .hero-line > span { animation: none; transform: none; }
+    .eye-ring, .scan-track::after { animation: none; }
+    .reveal { opacity: 1; transition: none; }
+    .w, .ey, .fx, .dl-row.pre { opacity: 1; transform: none; filter: none; transition: none; }
+    .ey { letter-spacing: .28em; }
+    .sw { opacity: 1; }
+    .hero-fade { opacity: 1; transform: none; animation: none; }
+    .pill::before { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<header class="site-nav fixed top-0 inset-x-0 z-50 band-dark border-b border-[#2A221F]">
+  <div class="max-w-[1440px] mx-auto px-5 md:px-10 h-[64px] flex items-center justify-between gap-4">
+    <a href="/authority" class="serif text-xl font-bold tracking-[0.12em] uppercase text-[#F4F0E8]" aria-label="SatyaNetra authority home">SatyaNetra <span class="mono text-[10px] tracking-[0.25em] text-[#C9A96E] ml-2 font-normal align-middle">Authority</span></a>
+    <nav class="hidden lg:flex items-center gap-9 text-xs tracking-[0.2em] uppercase" aria-label="Sections">
+      <a class="hover:text-[#C9A96E] transition-colors" href="#register">The Escrow</a>
+      <a class="hover:text-[#C9A96E] transition-colors" href="#dissection">The Dissection</a>
+      <a class="hover:text-[#C9A96E] transition-colors" href="#proof">The Proof</a>
+    </nav>
+    <div class="flex items-center gap-4 md:gap-6">
+      <div class="flex items-center gap-2" role="status" aria-live="polite">
+        <span id="healthDot" class="inline-block w-2 h-2 bg-[#6b5f55]" style="border-radius:9999px"></span>
+        <span class="mono text-[10px] md:text-[11px] tracking-[0.18em] uppercase"><span class="text-[#F4F0E8]">IBM Z LINUXONE</span> <span id="healthText" class="text-[#8a7d70]">checking</span></span>
+      </div>
+      <a href="/" class="pill pill-gold pill-sm hidden sm:inline-flex">Citizen Portal</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- HERO -->
+<section class="band-dark relative overflow-hidden min-h-screen flex flex-col justify-end pt-[64px]">
+  <svg class="absolute -right-24 top-24 w-[640px] max-w-none opacity-[.38] hidden md:block" viewBox="0 0 600 600" fill="none" aria-hidden="true">
+    <g stroke="#C9A96E" stroke-width="1">
+      <g class="eye-ring"><circle cx="300" cy="300" r="280"/><g id="ticks"></g></g>
+      <circle cx="300" cy="300" r="214"/>
+      <path d="M40 300 Q300 90 560 300 Q300 510 40 300 Z"/>
+      <circle cx="300" cy="300" r="96"/>
+      <circle cx="300" cy="300" r="30" fill="#C9A96E" stroke="none"/>
+      <line x1="300" y1="0" x2="300" y2="600" stroke-opacity=".35"/>
+      <line x1="0" y1="300" x2="600" y2="300" stroke-opacity=".35"/>
+    </g>
+  </svg>
+  <div class="relative max-w-[1440px] mx-auto w-full px-5 md:px-10 pb-14 md:pb-20">
+    <p class="eyebrow text-[#C9A96E] mb-8 hero-fade" style="--d:.1s">Authority portal: register, assign and audit public works</p>
+    <h1 class="display text-[#F4F0E8]" style="font-size: clamp(2.6rem, 7.2vw, 6.75rem);" aria-label="Pay only for what the earth confirms.">
+      <span class="hero-line"><span>Pay only for</span></span>
+      <span class="hero-line"><span>what the earth</span></span>
+      <span class="hero-line"><span class="text-[#C9A96E]">confirms.</span></span>
+    </h1>
+    <div class="mt-12 md:mt-16 grid md:grid-cols-[1.1fr_1fr] gap-10 items-end hero-fade" style="--d:.85s">
+      <p class="serif text-lg md:text-xl leading-[1.5] max-w-[40ch] text-[#E6DFD2]">Register a project, draw its site on satellite imagery and set the escrow. Citizens and contractors see it on the public portal within ten seconds.</p>
+      <div class="flex flex-wrap gap-4 md:justify-end">
+        <a href="#register" class="pill pill-gold">Register a project</a>
+        <a href="#dissection" class="pill pill-gold">Open the ledger</a>
+      </div>
+    </div>
+  </div>
+  <div class="border-t border-[#2A221F]">
+    <div class="max-w-[1440px] mx-auto px-5 md:px-10 py-4 flex flex-wrap items-center justify-between gap-3 mono text-[11px] tracking-[0.18em] uppercase text-[#8a7d70]">
+      <span>Registered projects sync to the public portal automatically</span>
+      <span id="syncStamp">Awaiting first sync</span>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 01 — THE ESCROW -->
+<section id="register" class="relative overflow-hidden band-light py-24 md:py-36">
+  <svg id="gfxContours" class="gfx hidden md:block" style="right:-200px; top:10px; width:820px; height:820px; opacity:.75;" viewBox="0 0 800 800" fill="none" aria-hidden="true"><g id="contourG" transform="rotate(0 400 400)"></g></svg>
+  <div id="regWrap" class="max-w-[1440px] mx-auto px-5 md:px-10 reveal relative z-10">
+    <p class="eyebrow text-[#7a6a4f] mb-6">SECTION 01 — THE ESCROW</p>
+    <h2 class="display" style="font-size: clamp(2.2rem, 5.2vw, 4.75rem);">Commit the capital,<br>name the ground.</h2>
+    <p class="serif text-lg md:text-xl leading-[1.55] max-w-[52ch] mt-8 text-[#3a302b]">Register a public works contract, draw its site on satellite imagery and set the budget. SatyaNetra splits the money into three tranches and holds it until the evidence arrives.</p>
+
+    <div class="mt-20 border-t border-[#0D0A09] pt-12 grid lg:grid-cols-[1fr_1.25fr] gap-12 lg:gap-16">
+      <!-- FORM -->
+      <form id="regForm" novalidate class="space-y-7" aria-label="Register a project">
+        <div>
+          <label class="lbl" for="fName">Project name</label>
+          <input class="fld" id="fName" name="project_name" type="text" autocomplete="off" placeholder="Ring Road resurfacing, Phase 2" maxlength="160">
+        </div>
+        <div class="grid sm:grid-cols-2 gap-7">
+          <div>
+            <label class="lbl" for="fAgency">Agency</label>
+            <input class="fld" id="fAgency" name="agency_name" type="text" autocomplete="off" placeholder="Commissioning department" maxlength="160">
+          </div>
+          <div>
+            <label class="lbl" for="fContractor">Contractor</label>
+            <input class="fld" id="fContractor" name="contractor_name" type="text" autocomplete="off" placeholder="Contracted company" maxlength="160">
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-7">
+          <div>
+            <label class="lbl" for="fBudget">Budget (₹)</label>
+            <input class="fld" id="fBudget" name="budget_inr" type="text" inputmode="numeric" autocomplete="off" placeholder="25,00,00,000">
+          </div>
+          <div>
+            <label class="lbl" for="fType">Audit type</label>
+            <select class="fld" id="fType" name="audit_type"></select>
+          </div>
+        </div>
+        <div id="split" class="grid grid-cols-3 border border-[#D5CCC0]" aria-live="polite"></div>
+        <div class="grid sm:grid-cols-2 gap-7">
+          <div>
+            <label class="lbl" for="fBefore">Before date</label>
+            <input class="fld" id="fBefore" name="before_date" type="date">
+          </div>
+          <div>
+            <label class="lbl" for="fAfter">After date</label>
+            <input class="fld" id="fAfter" name="after_date" type="date">
+          </div>
+        </div>
+
+        <div class="border-t border-[#D5CCC0] pt-6">
+          <p class="lbl">Project site</p>
+          <p id="bboxRead" class="mono text-[12px] leading-relaxed text-[#3a302b]">Draw a rectangle on the map to mark the site.</p>
+          <p id="bboxWarn" class="text-[0.9rem] text-[#7d1c1c] mt-2 hidden"></p>
+          <button type="button" id="clearBox" class="pill pill-ink pill-sm mt-4" disabled>Clear rectangle</button>
+        </div>
+
+        <div id="formMsg" class="msg hidden" role="alert"></div>
+        <button type="submit" id="submitBtn" class="pill pill-ink">Register project</button>
+      </form>
+
+      <!-- MAP -->
+      <div>
+        <div id="mapHost">
+          <div id="mapShell">
+            <div id="map" role="application" aria-label="Satellite map for drawing the project site"></div>
+            <div class="map-bar" id="mapBar" role="search">
+              <div class="map-bar-row">
+                <input id="mapQuery" type="search" placeholder="Search a place or address" aria-label="Search a place" autocomplete="off">
+                <button type="button" class="mb" id="mapGo">Search</button>
+                <button type="button" class="mb" id="mapExpand" aria-pressed="false">Expand map</button>
+              </div>
+              <div id="mapResults" class="map-results hidden" aria-live="polite"></div>
+            </div>
+            <div id="mapHint" class="map-hint">Use the square tool at top right, then drag across the site</div>
+          </div>
+        </div>
+        <p class="mono text-[11px] tracking-[0.16em] uppercase text-[#6b5f55] mt-4">Imagery: Esri World Imagery. Place search: OpenStreetMap Nominatim.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 02 — THE DISSECTION -->
+<section id="dissection" class="relative overflow-hidden band-dark py-24 md:py-36">
+  <div id="scanLine" class="gfx" style="left:0; right:0; top:0; height:1px; background:linear-gradient(90deg, transparent, rgba(201,169,110,.55) 20%, rgba(201,169,110,.55) 80%, transparent); opacity:0;" aria-hidden="true"></div>
+  <svg class="gfx hidden lg:block" style="right:-140px; top:30px; width:860px; height:645px;" viewBox="0 0 800 600" fill="none" aria-hidden="true">
+    <g transform="rotate(-16 400 300)">
+      <path d="M 40 300 A 360 150 0 1 1 760 300 A 360 150 0 1 1 40 300" stroke="#C9A96E" stroke-opacity=".22" stroke-width="1"/>
+      <path id="orbitTrail" d="M 40 300 A 360 150 0 1 1 760 300 A 360 150 0 1 1 40 300" stroke="#C9A96E" stroke-width="1.6" pathLength="1" style="stroke-dasharray:1; stroke-dashoffset:1;"/>
+      <g transform="rotate(52 400 300)"><ellipse cx="400" cy="300" rx="290" ry="105" stroke="#C9A96E" stroke-opacity=".25" stroke-dasharray="2 7"/></g>
+      <g transform="rotate(-38 400 300)"><ellipse cx="400" cy="300" rx="230" ry="80" stroke="#C9A96E" stroke-opacity=".18" stroke-dasharray="2 7"/></g>
+      <circle cx="400" cy="300" r="46" stroke="#C9A96E" stroke-opacity=".8"/>
+      <ellipse cx="400" cy="300" rx="46" ry="16" stroke="#C9A96E" stroke-opacity=".4"/>
+      <ellipse cx="400" cy="300" rx="16" ry="46" stroke="#C9A96E" stroke-opacity=".4"/>
+      <g id="sat" transform="translate(40 300)"><circle r="13" stroke="#C9A96E" stroke-opacity=".55"/><circle r="4.5" fill="#C9A96E"/></g>
+    </g>
+  </svg>
+  <div class="max-w-[1440px] mx-auto px-5 md:px-10 reveal relative z-10">
+    <p class="eyebrow text-[#C9A96E] mb-6">SECTION 02 — THE DISSECTION</p>
+    <h2 class="display text-[#F4F0E8]" style="font-size: clamp(2.2rem, 5.2vw, 4.75rem);">Every contract,<br>under the lens.</h2>
+
+    <!-- Ledger -->
+    <div class="mt-20 border-t border-[#2A221F] pt-10">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
+        <h3 class="display text-[#F4F0E8]" style="font-size: clamp(1.4rem, 2.2vw, 2rem);">The contract ledger</h3>
+        <span id="ledgerCount" class="mono text-xs tracking-[0.2em] uppercase text-[#8a7d70]"></span>
+      </div>
+      <div class="dl-head mono text-[11px] tracking-[0.2em] uppercase text-[#8a7d70]" aria-hidden="true">
+        <span>Project</span><span>Agency / Contractor</span><span>Budget</span><span>Status</span><span class="w-[110px]"></span>
+      </div>
+      <div id="ledger"></div>
+    </div>
+
+    <!-- Audit -->
+    <div id="audit" class="mt-24 border-t border-[#2A221F] pt-10 grid lg:grid-cols-[1fr_auto] gap-8 items-end">
+      <div id="dProject" class="min-w-0"></div>
+      <button id="runAudit" class="pill pill-gold" disabled>Run satellite audit</button>
+    </div>
+
+    <div id="scan" class="hidden mt-10" role="status" aria-live="polite">
+      <div class="mono text-[11px] md:text-xs tracking-[0.2em] uppercase mb-4 flex flex-wrap gap-x-3 gap-y-1">
+        <span class="scan-seg" data-i="0">Querying Sentinel-2 L2A</span><span class="text-[#6b5f55]">•</span>
+        <span class="scan-seg" data-i="1">Masking clouds (SCL)</span><span class="text-[#6b5f55]">•</span>
+        <span class="scan-seg" data-i="2">Computing spectral diff...</span>
+      </div>
+      <div class="scan-track"></div>
+    </div>
+
+    <div id="auditError" class="hidden mt-10 border border-[#A82828] p-6" role="alert">
+      <p class="mono text-[12px] tracking-[0.2em] uppercase text-[#D96B6B] mb-3">The audit did not complete</p>
+      <p id="auditErrorMsg" class="serif text-xl leading-snug text-[#E6DFD2]"></p>
+    </div>
+
+    <div class="mt-12 grid xl:grid-cols-[1.7fr_1fr] gap-12">
+      <div>
+        <div class="flex flex-wrap border-b border-[#2A221F]" role="tablist" aria-label="Imagery layer" id="tabs">
+          <button class="tab" role="tab" data-tab="rgb" aria-selected="true">True colour</button>
+          <button class="tab" role="tab" data-tab="ndvi" aria-selected="false" disabled>NDVI</button>
+          <button class="tab" role="tab" data-tab="ndwi" aria-selected="false" disabled>NDWI</button>
+          <button class="tab" role="tab" data-tab="ndbi" aria-selected="false" disabled>NDBI</button>
+          <button class="tab" role="tab" data-tab="bsi" aria-selected="false" disabled>BSI</button>
+        </div>
+        <div id="cmp" class="relative overflow-hidden border border-[#2A221F] border-t-0 bg-[#080606] aspect-[16/10]">
+          <img id="imgBefore" alt="Satellite view before the contract window" class="absolute inset-0 w-full h-full object-cover" hidden>
+          <img id="imgAfter" alt="Satellite view after the contract window" class="absolute inset-0 w-full h-full object-cover" style="clip-path: inset(0 0 0 50%);" hidden>
+          <div id="cmpEmpty" class="absolute inset-0 flex items-center justify-center p-8 text-center">
+            <p class="serif text-xl text-[#8a7d70] max-w-[28ch] leading-snug">Select a contract and run the audit to open the before and after imagery.</p>
+          </div>
+          <div id="handle" role="slider" tabindex="0" aria-label="Before and after position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" class="absolute top-0 bottom-0 w-px bg-[#C9A96E]" style="left: 50%;" hidden>
+            <div class="knob" aria-hidden="true">&#9664;&#9654;</div>
+          </div>
+          <div id="lblBefore" class="absolute left-0 bottom-0 mono text-[11px] tracking-[0.2em] uppercase bg-[#0D0A09] text-[#F4F0E8] px-3 py-2" hidden></div>
+          <div id="lblAfter" class="absolute right-0 bottom-0 mono text-[11px] tracking-[0.2em] uppercase bg-[#C9A96E] text-[#0D0A09] px-3 py-2" hidden></div>
+        </div>
+      </div>
+      <div>
+        <p class="eyebrow text-[#C9A96E] mb-6">Spectral change, after minus before</p>
+        <div id="deltas" class="border-t border-[#2A221F]"></div>
+        <div class="grid grid-cols-2 border-t border-[#2A221F]">
+          <div class="py-6 pr-4 border-r border-[#2A221F]">
+            <p class="mono text-[11px] tracking-[0.2em] uppercase text-[#8a7d70] mb-2">Cloud-free</p>
+            <p id="cloudFree" class="serif text-3xl font-semibold">—</p>
+          </div>
+          <div class="py-6 pl-6 min-w-0">
+            <p class="mono text-[11px] tracking-[0.2em] uppercase text-[#8a7d70] mb-2">Sentinel-2 scene</p>
+            <p id="sceneId" class="mono text-[12px] leading-relaxed break-all text-[#E6DFD2]">—</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 03 — THE PROOF -->
+<section id="proof" class="relative overflow-hidden band-light py-24 md:py-36">
+  <svg id="gfxChain" class="gfx hidden lg:block" style="right:7%; top:96px; width:120px; height:372px;" viewBox="0 0 120 372" fill="none" aria-hidden="true">
+    <line class="chain-l" x1="60" y1="52" x2="60" y2="80" stroke="#0D0A09" stroke-width="1" pathLength="1" style="stroke-dasharray:1; stroke-dashoffset:1;"/>
+    <line class="chain-l" x1="60" y1="132" x2="60" y2="160" stroke="#0D0A09" stroke-width="1" pathLength="1" style="stroke-dasharray:1; stroke-dashoffset:1;"/>
+    <line class="chain-l" x1="60" y1="212" x2="60" y2="240" stroke="#0D0A09" stroke-width="1" pathLength="1" style="stroke-dasharray:1; stroke-dashoffset:1;"/>
+    <line class="chain-l" x1="60" y1="292" x2="60" y2="320" stroke="#0D0A09" stroke-width="1" pathLength="1" style="stroke-dasharray:1; stroke-dashoffset:1;"/>
+    <rect class="chain-b" x="34" y="0" width="52" height="52" stroke="#0D0A09" fill="#C9A96E" fill-opacity="0"/><rect x="44" y="10" width="32" height="32" stroke="#0D0A09" stroke-opacity=".35"/>
+    <rect class="chain-b" x="34" y="80" width="52" height="52" stroke="#0D0A09" fill="#C9A96E" fill-opacity="0"/><rect x="44" y="90" width="32" height="32" stroke="#0D0A09" stroke-opacity=".35"/>
+    <rect class="chain-b" x="34" y="160" width="52" height="52" stroke="#0D0A09" fill="#C9A96E" fill-opacity="0"/><rect x="44" y="170" width="32" height="32" stroke="#0D0A09" stroke-opacity=".35"/>
+    <rect class="chain-b" x="34" y="240" width="52" height="52" stroke="#0D0A09" fill="#C9A96E" fill-opacity="0"/><rect x="44" y="250" width="32" height="32" stroke="#0D0A09" stroke-opacity=".35"/>
+    <rect class="chain-b" x="34" y="320" width="52" height="52" stroke="#0D0A09" fill="#2E6F40" fill-opacity="0"/><rect x="44" y="330" width="32" height="32" stroke="#0D0A09" stroke-opacity=".35"/>
+    <path id="chainCheck" d="M 47 346 L 57 356 L 75 336" stroke="#F4F0E8" stroke-width="2" pathLength="1" style="stroke-dasharray:1; stroke-dashoffset:1;"/>
+  </svg>
+  <div class="max-w-[1440px] mx-auto px-5 md:px-10 reveal relative z-10">
+    <p class="eyebrow text-[#7a6a4f] mb-6">SECTION 03 — THE PROOF</p>
+    <h2 class="display" style="font-size: clamp(2.2rem, 5.2vw, 4.75rem);">A seal no one<br>can redraw.</h2>
+
+    <div class="mt-20 border-t border-[#0D0A09] pt-10">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+        <h3 class="display" style="font-size: clamp(1.4rem, 2.2vw, 2rem);">Three-tranche escrow rail</h3>
+        <span id="verdict" class="badge badge-pending">No audit yet</span>
+      </div>
+      <div id="rail"></div>
+    </div>
+
+    <div class="mt-20 grid lg:grid-cols-[1.4fr_1fr] gap-12 border-t border-[#D5CCC0] pt-10">
+      <div class="min-w-0">
+        <p class="eyebrow text-[#7a6a4f] mb-5">SHA-256 audit seal</p>
+        <p id="hash" class="hash text-[#0D0A09]"></p>
+        <button id="copyHash" class="pill pill-ink pill-sm mt-6" disabled>Copy hash</button>
+      </div>
+      <div class="lg:pl-12 lg:border-l border-[#D5CCC0]">
+        <p class="eyebrow text-[#7a6a4f] mb-5">Seen by everyone</p>
+        <p class="serif text-lg leading-snug text-[#3a302b] mb-6">Citizens and contractors see this verdict, the tranche split and the seal on the public portal, and can run the same audit themselves.</p>
+        <a href="/" class="pill pill-ink">Open citizen portal</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band-dark border-t border-[#2A221F]">
+  <div class="max-w-[1440px] mx-auto px-5 md:px-10 py-14 flex flex-wrap items-end justify-between gap-8">
+    <p class="display text-[#F4F0E8]" style="font-size: clamp(1.6rem, 3vw, 2.4rem);">SatyaNetra</p>
+    <div class="mono text-[11px] tracking-[0.2em] uppercase text-[#8a7d70] leading-loose md:text-right">
+      <p>Sentinel-2 L2A evidence. Esri World Imagery for site selection.</p>
+      <p><a class="hover:text-[#C9A96E] transition-colors" href="/">Citizen portal</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const API_BASE = window.location.origin.startsWith("http") ? window.location.origin : "http://localhost:8000";
+  /* Audit types sent as `audit_type`. Edit this list if your backend expects other identifiers. */
+  const AUDIT_TYPES = [
+    ["construction", "Construction and built-up"],
+    ["road", "Road works"],
+    ["afforestation", "Afforestation and green cover"],
+    ["water_body", "Water body and desilting"]
+  ];
+
+  /* ---------- helpers ---------- */
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const inr = (n) => "₹" + new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Math.round(num(n)));
+  const inrCompact = (n) => {
+    n = num(n);
+    if (n >= 1e7) return "₹" + (n / 1e7).toFixed(2).replace(/\.?0+$/, "") + " Cr";
+    if (n >= 1e5) return "₹" + (n / 1e5).toFixed(2).replace(/\.?0+$/, "") + " L";
+    return inr(n);
+  };
+  const pick = (o, keys) => { if (!o || typeof o !== "object") return undefined; for (const k of keys) { if (o[k] !== undefined && o[k] !== null && o[k] !== "") return o[k]; } return undefined; };
+  const fmtDate = (d) => { if (!d) return "—"; const t = new Date(d); return isNaN(t) ? String(d) : t.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
+  const statusClass = (s) => { s = String(s || "").toUpperCase(); if (/RELEAS|PAID|PASS|VERIF|APPROV|COMPLET/.test(s)) return "released"; if (/FROZ|FREEZ|FAIL|HOLD|REJECT|FLAG/.test(s)) return "frozen"; return "pending"; };
+  const toSrc = (b) => { if (!b || typeof b !== "string") return ""; if (/^(data:|https?:|\/)/.test(b)) return b; return "data:image/" + (b.startsWith("/9j") ? "jpeg" : "png") + ";base64," + b; };
+  const listFrom = (d) => Array.isArray(d) ? d : (d && (d.projects || d.items || d.data || d.results)) || [];
+  const pid = (p) => pick(p, ["id", "project_id", "_id"]);
+
+  async function api(path, opts = {}, timeout = 10000) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), timeout);
+    try {
+      const r = await fetch(API_BASE + path, { ...opts, signal: c.signal, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+      if (!r.ok) {
+        let m = ""; try { m = await r.text(); } catch (e) {}
+        try { const j = JSON.parse(m); m = typeof j.detail === "string" ? j.detail : (Array.isArray(j.detail) ? j.detail.map(d => (d.loc ? d.loc.slice(-1) + ": " : "") + (d.msg || "")).join("; ") : (j.message || j.error || m)); } catch (e) {}
+        throw new Error("Server responded " + r.status + (m ? ": " + String(m).replace(/<[^>]*>/g, " ").slice(0, 240) : ""));
+      }
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  /* ---------- state ---------- */
+  const fx = { reduce: false, rowsInView: false, rowsPlayed: false, countText: null, countDelta: null, playRows: null };
+  const state = { projects: [], sig: "", loaded: false, error: "", selectedId: null, cache: {}, tab: "rgb", busy: false };
+
+  /* ---------- hero ticks ---------- */
+  (function ticks() {
+    const g = $("#ticks"); if (!g) return;
+    let s = "";
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2, long = i % 6 === 0, r1 = 280, r2 = long ? 262 : 270;
+      s += `<line x1="${(300 + Math.cos(a) * r1).toFixed(2)}" y1="${(300 + Math.sin(a) * r1).toFixed(2)}" x2="${(300 + Math.cos(a) * r2).toFixed(2)}" y2="${(300 + Math.sin(a) * r2).toFixed(2)}"/>`;
+    }
+    g.innerHTML = s;
+  })();
+
+  /* ---------- health ---------- */
+  async function checkHealth() {
+    const dot = $("#healthDot"), txt = $("#healthText");
+    try {
+      await api("/api/health", {}, 5000);
+      dot.style.background = "#2E6F40"; dot.style.boxShadow = "0 0 0 3px rgba(46,111,64,.25)";
+      txt.textContent = "online"; txt.style.color = "#6FB583";
+    } catch (e) {
+      dot.style.background = "#A82828"; dot.style.boxShadow = "0 0 0 3px rgba(168,40,40,.25)";
+      txt.textContent = "unreachable"; txt.style.color = "#D96B6B";
+    }
+  }
+
+  /* ---------- ledger ---------- */
+  function projectStatus(p) {
+    const cached = state.cache[pid(p)];
+    const own = pick(p, ["status", "escrow_status", "verdict"]) ?? pick(p.latest_audit || p.last_audit || p.audit, ["verdict", "status"]);
+    if (own && statusClass(own) !== "pending") return String(own);
+    if (cached && cached.verdict) return cached.verdict;
+    return own ? String(own) : "Pending";
+  }
+
+  function renderLedger() {
+    const box = $("#ledger"), ps = state.projects;
+    $("#ledgerCount").textContent = state.loaded && !state.error ? ps.length + (ps.length === 1 ? " contract" : " contracts") : "";
+    if (!state.loaded) { box.innerHTML = `<div class="py-16 border-t border-b border-[#2A221F]"><p class="serif text-2xl text-[#8a7d70]">Reading the ledger…</p></div>`; return; }
+    if (state.error && !ps.length) {
+      box.innerHTML = `<div class="py-16 border-t border-b border-[#2A221F]"><p class="serif text-3xl leading-tight max-w-[22ch]">The ledger is unreachable.</p><p class="serif text-xl text-[#B9AEA0] mt-4 max-w-[48ch]">The server at <span class="mono text-base">${esc(API_BASE)}</span> did not answer. We will keep trying every 10 seconds. ${esc(state.error)}</p></div>`;
+      return;
+    }
+    if (!ps.length) {
+      box.innerHTML = `<div class="py-20 border-t border-b border-[#2A221F] grid md:grid-cols-[1.4fr_1fr] gap-10 items-end">
+        <div><p class="serif font-bold uppercase leading-[0.95]" style="font-size:clamp(1.6rem,3vw,2.5rem)">No contracts have been registered yet.</p>
+        <p class="serif text-xl text-[#B9AEA0] mt-6 max-w-[44ch]">Register the first project in Section 01. It will appear here and on the public portal.</p></div>
+        <div class="md:text-right"><a href="#register" class="pill pill-gold">Register a project</a></div></div>`;
+      return;
+    }
+    box.innerHTML = ps.map(p => {
+      const id = pid(p), st = projectStatus(p), cls = statusClass(st), sel = String(id) === String(state.selectedId);
+      return `<article class="dl-row ${sel ? "is-sel" : ""}" data-id="${esc(id)}">
+        <div class="min-w-0">
+          <h4 class="serif text-[1.45rem] font-semibold leading-[1.1]">${esc(p.project_name || "Untitled project")}</h4>
+          <p class="mono text-[11px] tracking-[0.18em] uppercase text-[#8a7d70] mt-2">${esc(p.audit_type || "Audit")} · ${esc(fmtDate(p.before_date))} to ${esc(fmtDate(p.after_date))}</p>
+        </div>
+        <div class="text-[0.95rem] leading-snug"><p class="font-medium">${esc(p.agency_name || "—")}</p><p class="text-[#8a7d70] mt-1">${esc(p.contractor_name || "—")}</p></div>
+        <p class="serif text-[1.3rem] font-semibold">${esc(inrCompact(p.budget_inr))}</p>
+        <div><span class="badge badge-${cls}">${esc(st)}</span></div>
+        <div class="md:text-right"><button class="pill pill-gold pill-sm" data-act="audit" ${state.busy ? "disabled" : ""}>Audit</button></div>
+      </article>`;
+    }).join("");
+    if (!fx.rowsPlayed && !fx.reduce) {
+      box.querySelectorAll(".dl-row").forEach(r => r.classList.add("pre"));
+      if (fx.rowsInView && fx.playRows) fx.playRows();
+    }
+  }
+
+  function renderDissectionHeader() {
+    const p = state.projects.find(x => String(pid(x)) === String(state.selectedId));
+    const btn = $("#runAudit");
+    if (!p) {
+      $("#dProject").innerHTML = `<p class="serif text-2xl text-[#8a7d70]">${state.projects.length ? "Choose a contract from the ledger." : "No contract to dissect yet."}</p>`;
+      btn.disabled = true; btn.textContent = "Run satellite audit";
+      return;
+    }
+    $("#dProject").innerHTML = `
+      <p class="mono text-[11px] tracking-[0.2em] uppercase text-[#8a7d70] mb-3">Selected contract</p>
+      <h3 class="serif font-semibold leading-[1] text-[#F4F0E8]" style="font-size:clamp(1.6rem,2.6vw,2.3rem)">${esc(p.project_name || "Untitled project")}</h3>
+      <p class="mt-4 text-[#B9AEA0] text-[0.95rem]">${esc(p.agency_name || "—")} commissioned ${esc(p.contractor_name || "—")} for ${esc(inr(p.budget_inr))}. Window: ${esc(fmtDate(p.before_date))} to ${esc(fmtDate(p.after_date))}.</p>`;
+    btn.disabled = state.busy;
+    btn.textContent = state.cache[pid(p)] ? "Re-run satellite audit" : "Run satellite audit";
+  }
+
+  /* ---------- audit normalisation ---------- */
+  function normalize(raw, p) {
+    const a = raw && typeof raw.audit === "object" && raw.audit ? { ...raw, ...raw.audit } : (raw || {});
+    const ov = a.overlays || a.overlay || {};
+    const dRaw = pick(a, ["deltas", "spectral_deltas", "spectral_delta", "spectral", "indices_delta", "indices"]) || {};
+    const deltas = {};
+    ["ndvi", "ndwi", "ndbi", "bsi"].forEach(k => {
+      const key = Object.keys(dRaw).find(x => x.toLowerCase() === k || x.toLowerCase() === "delta_" + k || x.toLowerCase() === k + "_delta");
+      let v = key !== undefined ? dRaw[key] : pick(a, [k + "_delta", "delta_" + k, k]);
+      if (v && typeof v === "object") v = pick(v, ["delta", "diff", "change", "value"]);
+      deltas[k] = (v === undefined || v === null || isNaN(Number(v))) ? null : Number(v);
+    });
+    let cloud = pick(a, ["cloud_free_pct", "cloud_free_percent", "cloud_free_percentage", "cloud_free"]);
+    cloud = cloud === undefined ? null : Number(cloud);
+    if (cloud !== null && !isNaN(cloud) && cloud > 0 && cloud <= 1) cloud *= 100;
+    const budget = num(p && p.budget_inr);
+    const defs = [["Mobilization", 30], ["Execution", 30], ["Survival", 40]];
+    const trRaw = pick(a, ["tranches"]) || (a.escrow && a.escrow.tranches);
+    const verdict = String(pick(a, ["verdict", "status", "decision", "result", "escrow_status"]) ?? "");
+    const tranches = defs.map(([label, pct], i) => {
+      const t = Array.isArray(trRaw) ? trRaw[i] : null;
+      const st = t ? pick(t, ["status", "state"]) : null;
+      return {
+        label: (t && pick(t, ["name", "label"])) || label,
+        pct: (t && num(pick(t, ["percent", "pct", "percentage"]))) || pct,
+        amount: (t && num(pick(t, ["amount_inr", "amount"]))) || budget * pct / 100,
+        status: st ? String(st) : verdict
+      };
+    });
+    return {
+      raw: a, verdict,
+      before: toSrc(a.before_img_b64), after: toSrc(a.after_img_b64),
+      overlays: { ndvi: toSrc(ov.ndvi), ndwi: toSrc(ov.ndwi), ndbi: toSrc(ov.ndbi), bsi: toSrc(ov.bsi) },
+      deltas, cloud: (cloud === null || isNaN(cloud)) ? null : cloud,
+      scene: String(pick(a, ["scene_id", "sentinel_scene_id", "sentinel2_scene_id", "product_id"]) ?? (a.scene && pick(a.scene, ["id", "scene_id"])) ?? ""),
+      hash: String(pick(a, ["sha256", "sha256_hash", "hash", "audit_hash", "sha_256"]) ?? ""),
+      tranches
+    };
+  }
+  function existingAudit(p) {
+    const c = p.audit || p.latest_audit || p.last_audit;
+    if (c && typeof c === "object" && (c.before_img_b64 || c.sha256 || c.hash || c.overlays || c.deltas)) return c;
+    return null;
+  }
+
+  /* ---------- audit rendering ---------- */
+  const DELTA_META = { ndvi: ["NDVI", "Vegetation"], ndwi: ["NDWI", "Water"], ndbi: ["NDBI", "Built-up"], bsi: ["BSI", "Bare soil"] };
+  function renderDeltas(a) {
+    $("#deltas").innerHTML = Object.keys(DELTA_META).map(k => {
+      const v = a ? a.deltas[k] : null;
+      const txt = v === null || v === undefined ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(3);
+      return `<div class="flex items-baseline justify-between gap-4 py-5 border-b border-[#2A221F]">
+        <div><p class="mono text-xs tracking-[0.22em] text-[#C9A96E]">${DELTA_META[k][0]}</p><p class="text-[#8a7d70] text-sm mt-1">${DELTA_META[k][1]}</p></div>
+        <p class="serif text-[1.9rem] font-semibold leading-none" data-v="${v === null || v === undefined ? "" : v}">${txt}</p></div>`;
+    }).join("");
+    if (a && fx.countDelta) fx.countDelta($("#deltas"));
+  }
+
+  function setTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll("#tabs .tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+    const a = state.cache[state.selectedId]; if (!a) return;
+    const src = tab === "rgb" ? a.after : a.overlays[tab];
+    if (src) $("#imgAfter").src = src;
+  }
+
+  function renderAudit(a, p) {
+    const bi = $("#imgBefore"), ai = $("#imgAfter");
+    renderDeltas(a);
+    $("#cloudFree").textContent = a && a.cloud !== null ? a.cloud.toFixed(1) + "%" : "—";
+    if (a && a.cloud !== null && fx.countText) fx.countText($("#cloudFree"));
+    $("#sceneId").textContent = a && a.scene ? a.scene : "—";
+    const has = a && (a.before || a.after);
+    $("#cmpEmpty").hidden = !!has;
+    bi.hidden = ai.hidden = $("#handle").hidden = $("#lblBefore").hidden = $("#lblAfter").hidden = !has;
+    if (has) {
+      bi.src = a.before; ai.src = a.after || a.before;
+      $("#lblBefore").textContent = "Before · " + fmtDate(p && p.before_date);
+      $("#lblAfter").textContent = "After · " + fmtDate(p && p.after_date);
+      setSlider(50);
+    }
+    document.querySelectorAll("#tabs .tab").forEach(b => { if (b.dataset.tab !== "rgb") b.disabled = !(a && a.overlays[b.dataset.tab]); });
+    state.tab = "rgb";
+    document.querySelectorAll("#tabs .tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === "rgb")));
+    renderRail(p, a); renderSeal(a);
+  }
+
+  function renderRail(p, a) {
+    const box = $("#rail"), v = $("#verdict");
+    if (!p) {
+      box.innerHTML = `<p class="serif text-2xl text-[#6b5f55] py-6">Choose a contract to see how its budget is split across three tranches.</p>`;
+      v.className = "badge badge-pending"; v.textContent = "No audit yet"; return;
+    }
+    const budget = num(p.budget_inr);
+    const tr = a ? a.tranches : [["Mobilization", 30], ["Execution", 30], ["Survival", 40]].map(([label, pct]) => ({ label, pct, amount: budget * pct / 100, status: "Pending" }));
+    if (a && a.verdict) { v.className = "badge badge-" + statusClass(a.verdict); v.textContent = a.verdict; }
+    else { v.className = "badge badge-pending"; v.textContent = a ? "Verdict not supplied" : "Awaiting audit"; }
+    box.innerHTML = `
+      <div class="rail" role="img" aria-label="Escrow split: 30 percent mobilization, 30 percent execution, 40 percent survival">
+        ${tr.map(t => `<div class="seg-${statusClass(t.status)}" style="width:${t.pct}%"></div>`).join("")}
+      </div>
+      <div class="grid sm:grid-cols-3">
+        ${tr.map((t, i) => `
+          <div class="pt-6 pb-8 sm:pr-8 ${i ? "sm:pl-8 sm:border-l border-[#D5CCC0]" : ""} border-t sm:border-t-0 border-[#D5CCC0] mt-4 sm:mt-0">
+            <p class="mono text-[11px] tracking-[0.2em] uppercase text-[#6b5f55]">Tranche ${i + 1} · ${esc(t.pct)}%</p>
+            <p class="display mt-3" style="font-size:clamp(1.3rem,2vw,1.7rem)">${esc(t.label)}</p>
+            <p class="serif text-[1.5rem] font-semibold mt-3">${esc(inr(t.amount))}</p>
+            <div class="mt-4"><span class="badge badge-${statusClass(t.status)}">${esc(t.status || "Pending")}</span></div>
+          </div>`).join("")}
+      </div>`;
+  }
+
+  function renderSeal(a) {
+    const h = $("#hash");
+    if (a && a.hash) h.textContent = a.hash;
+    else h.innerHTML = `<span style="font-family:'Cormorant Garamond',serif;font-size:1.5rem;color:#6b5f55;line-height:1.3;display:inline-block">${a ? "The server did not return a hash for this audit." : "No seal yet. Run an audit and the hash of the evidence appears here."}</span>`;
+    $("#copyHash").disabled = !(a && a.hash);
+  }
+
+  /* ---------- slider ---------- */
+  function setSlider(pct) {
+    pct = Math.max(0, Math.min(100, pct));
+    $("#handle").style.left = pct + "%";
+    $("#handle").setAttribute("aria-valuenow", String(Math.round(pct)));
+    $("#imgAfter").style.clipPath = `inset(0 0 0 ${pct}%)`;
+  }
+  (function sliderInit() {
+    const cmp = $("#cmp"), handle = $("#handle");
+    let drag = false;
+    const move = (e) => { const r = cmp.getBoundingClientRect(); setSlider(((e.clientX - r.left) / r.width) * 100); };
+    cmp.addEventListener("pointerdown", e => { if (handle.hidden) return; drag = true; try { cmp.setPointerCapture(e.pointerId); } catch (x) {} move(e); });
+    cmp.addEventListener("pointermove", e => { if (drag) move(e); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => cmp.addEventListener(ev, () => { drag = false; }));
+    handle.addEventListener("keydown", e => {
+      const cur = num(handle.getAttribute("aria-valuenow")), step = e.shiftKey ? 10 : 2;
+      if (e.key === "ArrowLeft") { setSlider(cur - step); e.preventDefault(); }
+      else if (e.key === "ArrowRight") { setSlider(cur + step); e.preventDefault(); }
+      else if (e.key === "Home") { setSlider(0); e.preventDefault(); }
+      else if (e.key === "End") { setSlider(100); e.preventDefault(); }
+    });
+    $("#tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b && !b.disabled) setTab(b.dataset.tab); });
+  })();
+
+  /* ---------- audit run ---------- */
+  let scanTimer = null;
+  function scanStart() {
+    $("#scan").classList.remove("hidden");
+    const segs = document.querySelectorAll(".scan-seg"); let i = 0;
+    const tick = () => segs.forEach((s, k) => s.classList.toggle("on", k === i % segs.length));
+    tick(); scanTimer = setInterval(() => { i++; tick(); }, 1400);
+  }
+  function scanStop() { clearInterval(scanTimer); $("#scan").classList.add("hidden"); }
+
+  async function runAudit(id) {
+    if (state.busy) return;
+    const p = state.projects.find(x => String(pid(x)) === String(id));
+    if (!p) return;
+    state.selectedId = id; state.busy = true;
+    $("#auditError").classList.add("hidden");
+    $("#runAudit").disabled = true;
+    renderLedger(); renderDissectionHeader(); scanStart();
+    $("#audit").scrollIntoView({ behavior: "smooth", block: "start" });
+    try {
+      const raw = await api(`/api/projects/${encodeURIComponent(id)}/audit`, { method: "POST", body: "{}" }, 240000);
+      const a = normalize(raw, p);
+      state.cache[id] = a;
+      scanStop(); state.busy = false;
+      renderAudit(a, p);
+      refreshProjects();
+    } catch (err) {
+      scanStop(); state.busy = false;
+      $("#auditErrorMsg").textContent = (err && err.name === "AbortError" ? "The satellite query took longer than four minutes. Try again in a moment." : (err && err.message) || "Unknown error.");
+      $("#auditError").classList.remove("hidden");
+    }
+    renderLedger(); renderDissectionHeader();
+  }
+
+  function selectProject(id) {
+    if (state.busy) return;
+    state.selectedId = id;
+    $("#auditError").classList.add("hidden");
+    const p = state.projects.find(x => String(pid(x)) === String(id));
+    renderLedger(); renderDissectionHeader();
+    renderAudit(state.cache[id] || null, p);
+  }
+
+  /* ---------- projects polling ---------- */
+  let fetching = false;
+  async function refreshProjects() {
+    if (fetching) return; fetching = true;
+    try {
+      const ps = listFrom(await api("/api/projects"));
+      const wasError = !!state.error;
+      state.error = ""; state.loaded = true;
+      const sig = JSON.stringify(ps), changed = sig !== state.sig;
+      state.sig = sig; state.projects = ps;
+      ps.forEach(p => { const id = pid(p), ex = existingAudit(p); if (ex && !state.cache[id]) state.cache[id] = normalize(ex, p); });
+      const had = state.selectedId;
+      if (!ps.find(x => String(pid(x)) === String(state.selectedId))) state.selectedId = ps.length ? pid(ps[0]) : null;
+      if (changed || had !== state.selectedId || wasError) {
+        const sel = ps.find(x => String(pid(x)) === String(state.selectedId));
+        renderLedger(); renderDissectionHeader();
+        if (had !== state.selectedId) renderAudit(state.cache[state.selectedId] || null, sel);
+        else renderRail(sel, state.cache[state.selectedId] || null);
+      }
+      $("#syncStamp").textContent = "Last sync " + new Date().toLocaleTimeString("en-GB");
+    } catch (e) {
+      state.error = (e && e.message) || "Network error."; state.loaded = true;
+      renderLedger();
+      $("#syncStamp").textContent = "Sync failed " + new Date().toLocaleTimeString("en-GB");
+    } finally { fetching = false; }
+  }
+
+  /* ---------- registration form ---------- */
+  let bbox = null;       // [west, south, east, north]
+  let map = null, drawn = null;
+
+  const typeSel = $("#fType");
+  typeSel.innerHTML = AUDIT_TYPES.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+  (function dateLimits() {
+    const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    const iso = d.toISOString().slice(0, 10);
+    $("#fBefore").max = iso; $("#fAfter").max = iso;
+  })();
+
+  const parseBudget = () => Number(String($("#fBudget").value).replace(/[^\d.]/g, "")) || 0;
+  function renderSplit() {
+    const b = parseBudget();
+    const rows = [["Mobilization", 30], ["Execution", 30], ["Survival", 40]];
+    $("#split").innerHTML = rows.map(([l, p], i) => `
+      <div class="px-4 py-3 ${i ? "border-l border-[#D5CCC0]" : ""}">
+        <p class="mono text-[10px] tracking-[0.16em] uppercase text-[#6b5f55]">${p}% ${l}</p>
+        <p class="serif text-[1.15rem] font-semibold mt-1">${b > 0 ? esc(inrCompact(b * p / 100)) : "—"}</p>
+      </div>`).join("");
+  }
+  $("#fBudget").addEventListener("input", () => {
+    const el = $("#fBudget"), digits = el.value.replace(/[^\d]/g, "");
+    el.value = digits ? new Intl.NumberFormat("en-IN").format(Number(digits)) : "";
+    renderSplit();
+  });
+  renderSplit();
+
+  function areaKm2(b) {
+    const [w, s, e, n] = b, midLat = (s + n) / 2 * Math.PI / 180;
+    return Math.abs(n - s) * 111.32 * Math.abs(e - w) * 111.32 * Math.cos(midLat);
+  }
+  function setBBox(bounds) {
+    const read = $("#bboxRead"), warn = $("#bboxWarn"), clear = $("#clearBox"), hint = $("#mapHint");
+    if (!bounds) {
+      bbox = null; read.textContent = "Draw a rectangle on the map to mark the site."; warn.classList.add("hidden"); clear.disabled = true; hint.hidden = false; return;
+    }
+    const r = (v) => Math.round(v * 1e6) / 1e6;
+    bbox = [r(bounds.getWest()), r(bounds.getSouth()), r(bounds.getEast()), r(bounds.getNorth())];
+    const km2 = areaKm2(bbox);
+    read.textContent = "W " + bbox[0].toFixed(5) + "   S " + bbox[1].toFixed(5) + "   E " + bbox[2].toFixed(5) + "   N " + bbox[3].toFixed(5) + "   ≈ " + (km2 < 10 ? km2.toFixed(2) : km2.toFixed(1)) + " km²";
+    if (km2 > 2500) { warn.textContent = "This site is very large. Audits over a wide area can be slow and less precise. Consider drawing a tighter rectangle."; warn.classList.remove("hidden"); } else warn.classList.add("hidden");
+    clear.disabled = false; hint.hidden = true;
+  }
+  $("#clearBox").addEventListener("click", () => { if (drawn) drawn.clearLayers(); setBBox(null); });
+
+  function formMessage(text, kind) {
+    const m = $("#formMsg");
+    if (!text) { m.classList.add("hidden"); return; }
+    m.className = "msg " + (kind === "ok" ? "msg-ok" : "msg-error");
+    m.innerHTML = text; m.classList.remove("hidden");
+  }
+
+  $("#regForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = {
+      project_name: $("#fName").value.trim(),
+      agency_name: $("#fAgency").value.trim(),
+      contractor_name: $("#fContractor").value.trim(),
+      budget_inr: parseBudget(),
+      audit_type: $("#fType").value,
+      before_date: $("#fBefore").value,
+      after_date: $("#fAfter").value,
+      bbox: bbox
+    };
+    const errs = [];
+    if (!v.project_name) errs.push("Enter a project name.");
+    if (!v.agency_name) errs.push("Enter the agency.");
+    if (!v.contractor_name) errs.push("Enter the contractor.");
+    if (!(v.budget_inr > 0)) errs.push("Enter a budget greater than zero.");
+    if (!v.before_date || !v.after_date) errs.push("Choose both the before and after dates.");
+    else if (v.after_date <= v.before_date) errs.push("The after date must come later than the before date.");
+    if (!v.bbox) errs.push("Draw the project site on the map.");
+    if (errs.length) { formMessage(esc(errs.join(" ")), "error"); return; }
+
+    const btn = $("#submitBtn"); btn.disabled = true; btn.textContent = "Registering…";
+    formMessage("");
+    try {
+      const resp = await api("/api/projects", { method: "POST", body: JSON.stringify(v) }, 30000);
+      const created = resp && typeof resp.project === "object" && resp.project ? resp.project : resp;
+      const newId = pid(created);
+      formMessage("<strong>" + esc(v.project_name) + "</strong> is registered with " + esc(inrCompact(v.budget_inr)) + " in escrow. It now appears in the ledger below and on the public portal. <a class=\"underline\" href=\"#dissection\">Go to the ledger</a>", "ok");
+      $("#regForm").reset(); renderSplit();
+      if (drawn) drawn.clearLayers(); setBBox(null);
+      await refreshProjects();
+      if (newId !== undefined && state.projects.find(x => String(pid(x)) === String(newId))) selectProject(newId);
+    } catch (err) {
+      formMessage("The project could not be registered. " + esc((err && err.name === "AbortError") ? "The server took too long to answer." : (err && err.message) || "Unknown error."), "error");
+    } finally { btn.disabled = false; btn.textContent = "Register project"; }
+  });
+
+  /* ---------- map ---------- */
+  (function initMap() {
+    const host = $("#map");
+    if (!window.L || !L.Control || !L.Control.Draw) {
+      host.innerHTML = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:2rem;text-align:center"><p class="serif" style="font-size:1.4rem;color:#B9AEA0;max-width:30ch;line-height:1.3">The map library did not load. Check your connection and reload the page.</p></div>`;
+      $("#mapBar").style.display = "none"; $("#mapHint").hidden = true;
+      return;
+    }
+    map = L.map("map", { zoomControl: false, minZoom: 3, worldCopyJump: true }).setView([20.5937, 78.9629], 5);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19, attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics"
+    }).addTo(map);
+
+    drawn = new L.FeatureGroup().addTo(map);
+    map.addControl(new L.Control.Draw({
+      position: "topright",
+      draw: { polyline: false, polygon: false, circle: false, marker: false, circlemarker: false,
+        rectangle: { showArea: false, shapeOptions: { color: "#C9A96E", weight: 2, fillColor: "#C9A96E", fillOpacity: 0.15 } } },
+      edit: { featureGroup: drawn, remove: false }
+    }));
+    map.on(L.Draw.Event.CREATED, ev => { drawn.clearLayers(); drawn.addLayer(ev.layer); setBBox(ev.layer.getBounds()); });
+    map.on(L.Draw.Event.EDITED, ev => { ev.layers.eachLayer(l => setBBox(l.getBounds())); });
+
+    const bar = $("#mapBar");
+    L.DomEvent.disableClickPropagation(bar); L.DomEvent.disableScrollPropagation(bar);
+    L.DomEvent.disableClickPropagation($("#mapHint"));
+
+    /* Place search (OpenStreetMap Nominatim) */
+    const q = $("#mapQuery"), res = $("#mapResults");
+    async function geocode() {
+      const text = q.value.trim(); if (!text) { res.classList.add("hidden"); return; }
+      res.classList.remove("hidden"); res.innerHTML = "<p>Searching…</p>";
+      try {
+        const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=" + encodeURIComponent(text));
+        if (!r.ok) throw new Error("status " + r.status);
+        const list = await r.json();
+        if (!list.length) { res.innerHTML = "<p>No places matched. Try a nearby town or a landmark.</p>"; return; }
+        res.innerHTML = list.map((it, i) => `<button type="button" data-i="${i}">${esc(it.display_name)}</button>`).join("");
+        res.onclick = (ev) => {
+          const b = ev.target.closest("button[data-i]"); if (!b) return;
+          const it = list[Number(b.dataset.i)];
+          if (it.boundingbox && it.boundingbox.length === 4) {
+            const [s, n, w, e] = it.boundingbox.map(Number);
+            map.fitBounds([[s, w], [n, e]], { maxZoom: 17 });
+          } else map.setView([Number(it.lat), Number(it.lon)], 15);
+          res.classList.add("hidden");
+        };
+      } catch (err) { res.innerHTML = "<p>Place search is unavailable right now. Pan and zoom the map by hand instead.</p>"; }
+    }
+    $("#mapGo").addEventListener("click", geocode);
+    q.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); geocode(); } else if (ev.key === "Escape") res.classList.add("hidden"); });
+
+    /* Expand map modal */
+    const shell = $("#mapShell"), btn = $("#mapExpand");
+    function setExpanded(on) {
+      shell.classList.toggle("expanded", on);
+      document.body.classList.toggle("map-open", on);
+      btn.textContent = on ? "Close map" : "Expand map";
+      btn.setAttribute("aria-pressed", String(on));
+      setTimeout(() => map.invalidateSize(), 60); setTimeout(() => map.invalidateSize(), 400);
+      if (drawn.getLayers().length) { try { map.fitBounds(drawn.getBounds().pad(0.4), { animate: false }); } catch (x) {} }
+    }
+    btn.addEventListener("click", () => setExpanded(!shell.classList.contains("expanded")));
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && shell.classList.contains("expanded") && document.activeElement !== q) setExpanded(false); });
+    if ("ResizeObserver" in window) new ResizeObserver(() => map.invalidateSize()).observe($("#mapHost"));
+  })();
+
+  /* ---------- events ---------- */
+  $("#ledger").addEventListener("click", e => {
+    const row = e.target.closest(".dl-row"); if (!row) return;
+    if (e.target.closest('[data-act="audit"]')) runAudit(row.dataset.id); else selectProject(row.dataset.id);
+  });
+  $("#runAudit").addEventListener("click", () => { if (state.selectedId !== null) runAudit(state.selectedId); });
+  $("#copyHash").addEventListener("click", async () => {
+    const a = state.cache[state.selectedId]; if (!a || !a.hash) return;
+    const b = $("#copyHash");
+    try { await navigator.clipboard.writeText(a.hash); b.textContent = "Copied"; } catch (e) { b.textContent = "Copy failed"; }
+    setTimeout(() => { b.textContent = "Copy hash"; }, 1800);
+  });
+
+  /* ---------- text motion ---------- */
+  (function textMotion() {
+    const reduce = (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) || !("IntersectionObserver" in window);
+    fx.reduce = reduce;
+    if (reduce) return;
+    const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const io = new IntersectionObserver(en => en.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.2, rootMargin: "0px 0px -8% 0px" });
+
+    document.querySelectorAll("#register h2.display, #dissection h2.display, #proof h2.display, #dissection h3.display, #proof h3.display").forEach(el => {
+      const label = el.textContent.replace(/\s+/g, " ").trim();
+      let idx = 0;
+      const lines = el.innerHTML.split(/<br\s*\/?>/i);
+      el.setAttribute("aria-label", label);
+      el.innerHTML = lines.map(l => '<span class="ln" aria-hidden="true">' + l.replace(/\s+/g, " ").trim().split(" ").map(w => '<span class="w" style="--i:' + (idx++) + '">' + w + "</span>").join(" ") + "</span>").join("");
+      el.classList.add("split"); io.observe(el);
+    });
+    document.querySelectorAll("#register .eyebrow, #dissection .eyebrow, #proof .eyebrow").forEach(el => { el.classList.add("ey"); io.observe(el); });
+    document.querySelectorAll("#proof .grid p.serif").forEach((el, i) => { el.classList.add("fx"); el.style.setProperty("--d", (i * 120) + "ms"); io.observe(el); });
+
+    const scrubs = [];
+    document.querySelectorAll("#register .reveal > p.serif").forEach(el => {
+      el.innerHTML = el.textContent.trim().split(/\s+/).map(w => '<span class="sw">' + w + "</span>").join(" ");
+      el._w = Array.from(el.children); scrubs.push(el);
+    });
+    let tick = false;
+    const runScrub = () => {
+      tick = false; const vh = window.innerHeight;
+      scrubs.forEach(el => {
+        const r = el.getBoundingClientRect(), p = clamp((vh * 0.9 - r.top) / (vh * 0.4)), n = el._w.length;
+        el._w.forEach((w, i) => { w.style.opacity = (0.16 + 0.84 * clamp(p * (n + 4) - i)).toFixed(3); });
+      });
+    };
+    const onScroll = () => { if (!tick) { tick = true; requestAnimationFrame(runScrub); } };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    runScrub();
+
+    const ease = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+    function animate(el, to, dec, pre, suf, comma, dur) {
+      const t0 = performance.now();
+      const fmt = v => comma ? v.toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec);
+      const step = now => {
+        const k = ease((now - t0) / dur);
+        el.textContent = pre + fmt(to * k) + suf;
+        if (k < 1) requestAnimationFrame(step); else el.textContent = pre + fmt(to) + suf;
+      };
+      requestAnimationFrame(step);
+    }
+    fx.countText = (el) => {
+      const t = el.textContent, m = t.match(/\d[\d,]*\.?\d*/); if (!m) return;
+      const raw = m[0], to = parseFloat(raw.replace(/,/g, ""));
+      if (!isFinite(to) || to === 0) return;
+      animate(el, to, (raw.split(".")[1] || "").length, t.slice(0, m.index), t.slice(m.index + raw.length), raw.includes(","), 1500);
+    };
+    fx.countDelta = (box) => {
+      box.querySelectorAll("[data-v]").forEach(el => {
+        const v = Number(el.dataset.v);
+        if (el.dataset.v === "" || !isFinite(v) || v === 0) return;
+        animate(el, Math.abs(v), 3, v > 0 ? "+" : "−", "", false, 1400);
+      });
+    };
+    fx.playRows = () => {
+      if (fx.rowsPlayed) return;
+      const rows = Array.from(document.querySelectorAll("#ledger .dl-row.pre"));
+      if (!rows.length) return;
+      fx.rowsPlayed = true;
+      rows.forEach((r, i) => { r.style.transitionDelay = (i * 90) + "ms"; requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove("pre"))); });
+      setTimeout(() => rows.forEach(r => { r.style.transitionDelay = ""; }), rows.length * 90 + 1300);
+    };
+    const lio = new IntersectionObserver(en => { if (en[0].isIntersecting) { fx.rowsInView = true; fx.playRows(); } }, { threshold: 0.12 });
+    lio.observe($("#ledger"));
+  })();
+
+  /* ---------- scroll graphics ---------- */
+  (function scrollGraphics() {
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const NS = "http://www.w3.org/2000/svg";
+    const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const secE = $("#register"), secD = $("#dissection"), secP = $("#proof");
+
+    const cG = $("#contourG"), cWrap = $("#gfxContours"), rings = [];
+    if (cG) {
+      for (let i = 0; i < 11; i++) {
+        const base = 44 + i * 31, amp = 0.55 + i * 0.1;
+        let d = "";
+        for (let k = 0; k <= 96; k++) {
+          const a = (k / 96) * Math.PI * 2;
+          const r = base + (Math.sin(a * 3 + i * 0.55) * 11 + Math.sin(a * 5 - i * 0.9) * 6 + Math.cos(a * 2 + i * 0.3) * 8) * amp;
+          d += (k ? "L" : "M") + (400 + Math.cos(a) * r).toFixed(1) + " " + (400 + Math.sin(a) * r).toFixed(1);
+        }
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("d", d + "Z"); path.setAttribute("pathLength", "1");
+        path.setAttribute("stroke", "#C9A96E"); path.setAttribute("stroke-width", i % 4 === 0 ? "1.5" : "1");
+        path.setAttribute("stroke-opacity", (0.95 - i * 0.05).toFixed(2)); path.setAttribute("vector-effect", "non-scaling-stroke");
+        path.style.strokeDasharray = "1"; path.style.strokeDashoffset = "1";
+        cG.appendChild(path); rings.push(path);
+      }
+    }
+    const trail = $("#orbitTrail"), sat = $("#sat"), scan = $("#scanLine");
+    const orbitLen = trail && trail.getTotalLength ? trail.getTotalLength() : 0;
+    const blocks = Array.from(document.querySelectorAll(".chain-b")), links = Array.from(document.querySelectorAll(".chain-l")), check = $("#chainCheck");
+
+    const dist = (el, span) => { const r = el.getBoundingClientRect(); return clamp((window.innerHeight * 0.8 - r.top) / span); };
+    const fullPass = (el) => { const r = el.getBoundingClientRect(), vh = window.innerHeight; return clamp((vh - r.top) / (r.height + vh)); };
+    const cur = { c: 0, o: 0, s: 0, k: 0 }, tgt = { c: 0, o: 0, s: 0, k: 0 };
+    let raf = 0;
+    function measure() {
+      const vh = window.innerHeight;
+      tgt.c = dist(secE, vh * 1.1);
+      tgt.o = dist(secD, vh * 0.9);
+      tgt.s = fullPass(secD);
+      tgt.k = clamp(dist(secP, vh * 0.75) * 1.2);
+    }
+    function apply() {
+      rings.forEach((p, i) => { p.style.strokeDashoffset = String(1 - clamp(cur.c * 1.7 - i * 0.075)); });
+      if (cWrap) cWrap.style.transform = "translateY(" + (-cur.c * 80).toFixed(1) + "px)";
+      if (cG) cG.setAttribute("transform", "rotate(" + (cur.c * 16).toFixed(2) + " 400 400)");
+      if (trail && orbitLen) {
+        trail.style.strokeDashoffset = String(1 - cur.o);
+        const pt = trail.getPointAtLength(orbitLen * cur.o);
+        sat.setAttribute("transform", "translate(" + pt.x.toFixed(1) + " " + pt.y.toFixed(1) + ")");
+      }
+      if (scan) { scan.style.top = (cur.s * 100).toFixed(2) + "%"; scan.style.opacity = (Math.sin(cur.s * Math.PI) * 0.9).toFixed(2); }
+      const q = cur.k * 5;
+      blocks.forEach((b, i) => b.setAttribute("fill-opacity", clamp(q - i).toFixed(3)));
+      links.forEach((l, i) => { l.style.strokeDashoffset = String(1 - clamp((q - i - 0.5) / 0.5)); });
+      if (check) check.style.strokeDashoffset = String(1 - clamp(q - 4.2));
+    }
+    function tick() {
+      raf = 0; let moving = false;
+      for (const k in cur) { const d = tgt[k] - cur[k]; if (Math.abs(d) > 0.0004) { cur[k] += d * 0.1; moving = true; } else cur[k] = tgt[k]; }
+      apply(); if (moving) raf = requestAnimationFrame(tick);
+    }
+    function onScroll() { measure(); if (!raf) raf = requestAnimationFrame(tick); }
+    if (reduce) { cur.c = cur.o = cur.k = 1; cur.s = 0; apply(); if (scan) scan.style.display = "none"; return; }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    if ("ResizeObserver" in window) { const ro = new ResizeObserver(onScroll); [secE, secD, secP].forEach(e => e && ro.observe(e)); }
+    onScroll();
+  })();
+
+  /* ---------- section fade-in ---------- */
+  (function reveal() {
+    const els = document.querySelectorAll(".reveal");
+    if (!("IntersectionObserver" in window)) { els.forEach(e => e.classList.add("in")); return; }
+    const io = new IntersectionObserver(en => en.forEach(x => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { threshold: 0.02 });
+    els.forEach(e => io.observe(e));
+    // Safety net: never leave a section invisible if the observer does not fire
+    setTimeout(() => els.forEach(e => { const r = e.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > 0) e.classList.add("in"); }), 1500);
+  })();
+
+  /* ---------- boot ---------- */
+  renderLedger(); renderDissectionHeader(); renderAudit(null, null);
+  checkHealth(); refreshProjects();
+  setInterval(refreshProjects, 10000);
+  setInterval(checkHealth, 20000);
+})();
+</script>
+</body>
+</html>
