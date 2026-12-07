@@ -53,12 +53,16 @@
   .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
   .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.28em; text-transform: uppercase; }
 
-  /* Pill buttons — the only rounded element on the page */
-  .pill { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; border: 1px solid; padding: .625rem 1.5rem; letter-spacing: .2em; text-transform: uppercase; font-size: .75rem; font-weight: 500; background: transparent; cursor: pointer; transition: background-color .25s ease, color .25s ease, border-color .25s ease, opacity .25s ease; white-space: nowrap; }
+  /* Pill buttons */
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; border: 1px solid; padding: .625rem 1.5rem; letter-spacing: .2em; text-transform: uppercase; font-size: .75rem; font-weight: 500; background: transparent; cursor: pointer; transition: background-color .25s ease, color .25s ease, border-color .25s ease, opacity .25s ease; white-space: nowrap; position: relative; overflow: hidden; isolation: isolate; }
+  .pill::before { content: ""; position: absolute; inset: -1px; z-index: -1; transform: translateY(101%); transition: transform .5s cubic-bezier(.2,.7,.1,1); }
   .pill-gold { border-color: var(--gold); color: var(--gold); }
+  .pill-gold::before { background: var(--gold); }
   .pill-gold:hover:not(:disabled) { color: var(--obsidian); }
   .pill-ink { border-color: var(--obsidian); color: var(--obsidian); }
+  .pill-ink::before { background: var(--obsidian); }
   .pill-ink:hover:not(:disabled) { color: var(--alabaster); }
+  .pill:hover:not(:disabled)::before { transform: translateY(0); }
   .pill:disabled { opacity: .35; cursor: not-allowed; }
   .pill-sm { padding: .45rem 1.1rem; font-size: .68rem; }
 
@@ -70,16 +74,21 @@
   .badge-frozen { background: var(--crimson); color: var(--alabaster); }
   .badge-pending { border-color: currentColor; background: transparent; opacity: .75; }
 
+  /* Inputs */
+  .fld { width: 100%; background: transparent; border: 1px solid var(--line-l); padding: .75rem .95rem; font-family: 'Space Grotesk', sans-serif; font-size: .92rem; color: var(--obsidian); }
+  .fld:focus { outline: none; border-color: var(--obsidian); background: #FAF7F1; }
+
   /* Ledger */
-  .ledger-row { display: grid; gap: 1rem 2rem; padding: 1.75rem 1rem; border-top: 1px solid var(--line-l); cursor: pointer; transition: background-color .3s ease; grid-template-columns: 1fr; align-items: center; }
+  .ledger-row { display: grid; gap: 1rem 2rem; padding: 1.75rem 1rem; border-top: 1px solid var(--line-l); cursor: pointer; transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.1,1), background-color .3s ease; grid-template-columns: 1fr; align-items: center; }
   .ledger-row:last-child { border-bottom: 1px solid var(--line-l); }
   .ledger-row:hover, .ledger-row.is-sel { background: #ECE6DA; }
   .ledger-row.is-sel { box-shadow: inset 2px 0 0 var(--gold); }
+  .ledger-row.pre { opacity: 0; transform: translateY(28px); }
   @media (min-width: 900px) {
-    .ledger-row { grid-template-columns: 2.4fr 1.6fr 1.1fr 1.3fr auto; }
+    .ledger-row { grid-template-columns: 2.4fr 1.6fr 1.1fr 1.4fr auto; }
     .ledger-head { display: grid !important; }
   }
-  .ledger-head { display: none; grid-template-columns: 2.4fr 1.6fr 1.1fr 1.3fr auto; gap: 2rem; padding: 0 1rem 1rem; }
+  .ledger-head { display: none; grid-template-columns: 2.4fr 1.6fr 1.1fr 1.4fr auto; gap: 2rem; padding: 0 1rem 1rem; }
 
   /* KPI */
   .kpi { padding: 1.75rem 1.5rem 1.75rem 0; border-top: 1px solid var(--line-l); }
@@ -126,47 +135,31 @@
   .hash { font-family: 'JetBrains Mono', monospace; font-size: .85rem; word-break: break-all; line-height: 1.7; }
 
   /* Text motion */
-  .pill { position: relative; overflow: hidden; isolation: isolate; }
-  .pill::before { content: ""; position: absolute; inset: -1px; z-index: -1; transform: translateY(101%); transition: transform .5s cubic-bezier(.2,.7,.1,1); }
-  .pill-gold::before { background: var(--gold); }
-  .pill-ink::before { background: var(--obsidian); }
-  .pill:hover:not(:disabled)::before { transform: translateY(0); }
-
   .ln { display: block; overflow: hidden; padding: .05em 0 .09em; margin: -.05em 0 -.09em; }
   .w { display: inline-block; transform: translateY(115%) rotate(5deg); transform-origin: 0 100%; transition: transform 1.15s cubic-bezier(.2,.7,.1,1); transition-delay: calc(var(--i, 0) * 70ms); will-change: transform; }
   .split.in .w { transform: none; }
-
   .ey { opacity: 0; letter-spacing: .5em; transform: translateY(10px); transition: opacity .9s ease, letter-spacing 1.5s cubic-bezier(.2,.7,.1,1), transform .9s cubic-bezier(.2,.7,.1,1); }
   .ey.in { opacity: 1; letter-spacing: .28em; transform: none; }
-
   .fx { opacity: 0; transform: translateY(22px); filter: blur(6px); transition: opacity 1s ease, transform 1s cubic-bezier(.2,.7,.1,1), filter 1s ease; transition-delay: var(--d, 0ms); }
   .fx.in { opacity: 1; transform: none; filter: none; }
-
   .sw { opacity: .16; }
-
   .hero-fade { opacity: 0; transform: translateY(20px); animation: fadeup 1.1s cubic-bezier(.2,.7,.1,1) forwards; animation-delay: var(--d, 0s); }
   @keyframes fadeup { to { opacity: 1; transform: none; } }
-
-  .ledger-row { transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.1,1), background-color .3s ease; }
-  .ledger-row.pre { opacity: 0; transform: translateY(28px); }
-
-  @media (prefers-reduced-motion: reduce) {
-    .w, .ey, .fx, .ledger-row.pre { opacity: 1; transform: none; filter: none; letter-spacing: inherit; transition: none; }
-    .ey { letter-spacing: .28em; }
-    .sw { opacity: 1; }
-    .hero-fade { opacity: 1; transform: none; animation: none; }
-    .pill::before { transition: none; }
-  }
 
   /* Scroll graphics */
   .gfx { position: absolute; pointer-events: none; z-index: 0; will-change: transform; }
   .gfx path, .gfx line, .gfx rect, .gfx ellipse, .gfx circle { shape-rendering: geometricPrecision; }
-  .scroll-x { overflow-x: auto; }
+
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .hero-line > span { animation: none; transform: none; }
     .eye-ring, .scan-track::after { animation: none; }
     .reveal { opacity: 1; transition: none; }
+    .w, .ey, .fx, .ledger-row.pre { opacity: 1; transform: none; filter: none; letter-spacing: inherit; transition: none; }
+    .ey { letter-spacing: .28em; }
+    .sw { opacity: 1; }
+    .hero-fade { opacity: 1; transform: none; animation: none; }
+    .pill::before { transition: none; }
   }
 </style>
 </head>
@@ -293,6 +286,11 @@
       <p id="auditErrorMsg" class="serif text-xl leading-snug text-[#E6DFD2]"></p>
     </div>
 
+    <div id="aiNarrativeBox" class="hidden mt-10 border border-[#2A221F] bg-[#15100E] p-6">
+      <p class="mono text-[10px] tracking-[0.22em] uppercase text-[#C9A96E] mb-2">Citizen Audit Brief</p>
+      <p id="aiNarrativeText" class="serif text-xl leading-snug text-[#F4F0E8]"></p>
+    </div>
+
     <div class="mt-12 grid xl:grid-cols-[1.7fr_1fr] gap-12">
       <div>
         <div class="flex flex-wrap border-b border-[#2A221F]" role="tablist" aria-label="Imagery layer" id="tabs">
@@ -349,9 +347,83 @@
       <div id="rail"></div>
     </div>
 
+    <!-- AI COST & MATERIALS TRANSPARENCY CARD -->
+    <div id="costCard" class="mt-16 border-t border-[#0D0A09] pt-10"></div>
+
+    <!-- WAITING PERIOD & PUBLIC DELAY LOG -->
+    <div id="delaySection" class="mt-16 border-t border-[#D5CCC0] pt-10">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <p class="eyebrow text-[#7a6a4f] mb-2">Mid-Process Accountability</p>
+          <h3 class="display" style="font-size: clamp(1.3rem, 2vw, 1.8rem);">Waiting Period &amp; Public Delay Log</h3>
+        </div>
+        <button id="toggleDelayForm" class="pill pill-ink pill-sm" disabled>Submit delay justification</button>
+      </div>
+      <div id="delayFormWrap" class="hidden border border-[#0D0A09] bg-[#FAF7F1] p-6 mb-8">
+        <p class="mono text-[11px] tracking-[0.18em] uppercase text-[#6b5f55] mb-4">Contractor Cure Window Request (Published to Citizens &amp; AI-Triaged)</p>
+        <form id="delayForm" class="grid md:grid-cols-[1.6fr_1fr_110px_auto] gap-4 items-end">
+          <div>
+            <label class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55] block mb-1.5" for="delayReason">Reason for delay</label>
+            <input id="delayReason" class="fld" type="text" placeholder="e.g., Monsoon waterlogging halted asphalt laying" required minlength="5">
+          </div>
+          <div>
+            <label class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55] block mb-1.5" for="delayProof">Verifiable proof ID</label>
+            <input id="delayProof" class="fld" type="text" placeholder="IMD-BLR-2026-88 / Court Stay #" required minlength="3">
+          </div>
+          <div>
+            <label class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55] block mb-1.5" for="delayDays">Grace days</label>
+            <input id="delayDays" class="fld" type="number" min="1" max="60" value="14">
+          </div>
+          <button id="delaySubmit" type="submit" class="pill pill-ink">Submit</button>
+        </form>
+        <p id="delayMsg" class="mono text-[11px] tracking-[0.14em] uppercase mt-3 text-[#6b5f55]"></p>
+      </div>
+      <div id="delayLog"></div>
+    </div>
+
+    <!-- CITIZEN GROUND-TRUTH DISPUTES (40% SURVIVAL HOLD) -->
+    <div id="disputeSection" class="mt-16 border-t border-[#D5CCC0] pt-10">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <p class="eyebrow text-[#7a6a4f] mb-2">Ground-Truth Verification</p>
+          <h3 class="display" style="font-size: clamp(1.3rem, 2vw, 1.8rem);">Citizen Quality Disputes</h3>
+        </div>
+        <button id="toggleDisputeForm" class="pill pill-ink pill-sm" disabled>Flag quality issue</button>
+      </div>
+      <div id="disputeFormWrap" class="hidden border border-[#0D0A09] bg-[#FAF7F1] p-6 mb-8">
+        <p class="mono text-[11px] tracking-[0.18em] uppercase text-[#6b5f55] mb-4">3+ Verified Citizen Flags Automatically Pause the 40% Survival Tranche</p>
+        <form id="disputeForm" class="grid md:grid-cols-[1fr_1fr_1.6fr_auto] gap-4 items-end">
+          <div>
+            <label class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55] block mb-1.5" for="dispName">Your name</label>
+            <input id="dispName" class="fld" type="text" placeholder="e.g., Ravi K." required minlength="2">
+          </div>
+          <div>
+            <label class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55] block mb-1.5" for="dispType">Issue type</label>
+            <select id="dispType" class="fld">
+              <option value="Thin / Cracked Asphalt">Thin / Cracked Asphalt</option>
+              <option value="Dead / Missing Saplings">Dead / Missing Saplings</option>
+              <option value="Incomplete Desilting">Incomplete Desilting</option>
+              <option value="Unauthorized Encroachment">Unauthorized Encroachment</option>
+              <option value="Other Quality Defect">Other Quality Defect</option>
+            </select>
+          </div>
+          <div>
+            <label class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55] block mb-1.5" for="dispDesc">Ground observation</label>
+            <input id="dispDesc" class="fld" type="text" placeholder="e.g., Road surface broke within 3 weeks near main gate" required minlength="5">
+          </div>
+          <button id="dispSubmit" type="submit" class="pill pill-ink">Submit flag</button>
+        </form>
+        <p id="dispMsg" class="mono text-[11px] tracking-[0.14em] uppercase mt-3 text-[#6b5f55]"></p>
+      </div>
+      <div id="disputeLog"></div>
+    </div>
+
     <div class="mt-20 grid lg:grid-cols-[1.4fr_1fr] gap-12 border-t border-[#D5CCC0] pt-10">
       <div class="min-w-0">
-        <p class="eyebrow text-[#7a6a4f] mb-5">SHA-256 audit seal</p>
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <p class="eyebrow text-[#7a6a4f]">SHA-256 audit seal</p>
+          <span id="chainBadge" class="badge badge-pending">Verifying ledger chain…</span>
+        </div>
         <p id="hash" class="hash text-[#0D0A09]"><span class="serif text-2xl text-[#6b5f55]" style="font-family:'Cormorant Garamond',serif">No seal yet. Run an audit and the hash of the evidence appears here.</span></p>
         <button id="copyHash" class="pill pill-ink pill-sm mt-6" disabled>Copy hash</button>
       </div>
@@ -394,17 +466,21 @@
   };
   const pick = (o, keys) => { if (!o || typeof o !== "object") return undefined; for (const k of keys) { if (o[k] !== undefined && o[k] !== null && o[k] !== "") return o[k]; } return undefined; };
   const fmtDate = (d) => { if (!d) return "—"; const t = new Date(d); return isNaN(t) ? String(d) : t.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
-  const statusClass = (s) => { s = String(s || "").toUpperCase(); if (/RELEAS|PAID|PASS|VERIF|APPROV|COMPLET/.test(s)) return "released"; if (/FROZ|FREEZ|FAIL|HOLD|REJECT|FLAG/.test(s)) return "frozen"; return "pending"; };
+  const statusClass = (s) => { s = String(s || "").toUpperCase(); if (/RELEAS|PAID|PASS|VERIF|APPROV|COMPLET/.test(s)) return "released"; if (/FROZ|FREEZ|FAIL|HOLD|REJECT|FLAG|INFLATION/.test(s)) return "frozen"; return "pending"; };
   const toSrc = (b) => { if (!b || typeof b !== "string") return ""; if (/^(data:|https?:|\/)/.test(b)) return b; return "data:image/" + (b.startsWith("/9j") ? "jpeg" : "png") + ";base64," + b; };
   const listFrom = (d) => Array.isArray(d) ? d : (d && (d.projects || d.items || d.data || d.results)) || [];
   const pid = (p) => pick(p, ["id", "project_id", "_id"]);
 
-  async function api(path, opts = {}, timeout = 8000) {
+  async function api(path, opts = {}, timeout = 10000) {
     const c = new AbortController();
     const t = setTimeout(() => c.abort(), timeout);
     try {
       const r = await fetch(API_BASE + path, { ...opts, signal: c.signal, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
-      if (!r.ok) { let m = ""; try { m = await r.text(); } catch (e) {} throw new Error("Server responded " + r.status + (m ? ": " + m.replace(/<[^>]*>/g, " ").slice(0, 220) : "")); }
+      if (!r.ok) {
+        let m = ""; try { m = await r.text(); } catch (e) {}
+        try { const j = JSON.parse(m); m = typeof j.detail === "string" ? j.detail : m; } catch (e) {}
+        throw new Error("Server responded " + r.status + (m ? ": " + String(m).replace(/<[^>]*>/g, " ").slice(0, 220) : ""));
+      }
       return await r.json();
     } finally { clearTimeout(t); }
   }
@@ -504,6 +580,12 @@
     }
     box.innerHTML = ps.map(p => {
       const id = pid(p), st = projectStatus(p), cls = statusClass(st), sel = String(id) === String(state.selectedId);
+      const flag = p.compliance_flag && p.compliance_flag !== "COMPLIANT"
+        ? `<span class="badge ${p.compliance_flag.includes("AUTO_FLAGGED") || p.compliance_flag.includes("DISPUTE") ? "badge-frozen" : "badge-pending"}">${esc(p.compliance_flag.replace(/_/g, " "))}</span>`
+        : "";
+      const infl = p.cost_estimate && p.cost_estimate.variance_flag === "BUDGET_INFLATION_ALERT"
+        ? `<span class="badge badge-frozen">BUDGET INFLATION</span>`
+        : "";
       return `<article class="ledger-row ${sel ? "is-sel" : ""}" data-id="${esc(id)}">
         <div class="min-w-0">
           <h4 class="serif text-[1.45rem] font-semibold leading-[1.1]">${esc(p.project_name || "Untitled project")}</h4>
@@ -511,7 +593,7 @@
         </div>
         <div class="text-[0.95rem] leading-snug"><p class="font-medium">${esc(p.agency_name || "—")}</p><p class="text-[#6b5f55] mt-1">${esc(p.contractor_name || "—")}</p></div>
         <p class="serif text-[1.3rem] font-semibold">${esc(inrCompact(p.budget_inr))}</p>
-        <div><span class="badge badge-${cls}">${esc(st)}</span></div>
+        <div class="flex flex-wrap gap-1.5"><span class="badge badge-${cls}">${esc(st)}</span>${flag}${infl}</div>
         <div class="md:text-right"><button class="pill pill-ink pill-sm" data-act="audit" ${state.busy ? "disabled" : ""}>Audit</button></div>
       </article>`;
     }).join("");
@@ -530,7 +612,7 @@
       return;
     }
     $("#dProject").innerHTML = `
-      <p class="mono text-[11px] tracking-[0.2em] uppercase text-[#8a7d70] mb-3">Selected contract</p>
+      <p class="mono text-[11px] tracking-[0.2em] uppercase text-[#8a7d70] mb-3">Selected contract · Next proof due ${esc(fmtDate(p.next_report_due))}</p>
       <h3 class="serif font-semibold leading-[1] text-[#F4F0E8]" style="font-size:clamp(1.6rem,2.6vw,2.3rem)">${esc(p.project_name || "Untitled project")}</h3>
       <p class="mt-4 text-[#B9AEA0] text-[0.95rem]">${esc(p.agency_name || "—")} commissioned ${esc(p.contractor_name || "—")} for ${esc(inr(p.budget_inr))}. Window: ${esc(fmtDate(p.before_date))} to ${esc(fmtDate(p.after_date))}.</p>`;
     btn.disabled = state.busy;
@@ -541,7 +623,7 @@
   function normalize(raw, p) {
     const a = raw && typeof raw.audit === "object" && raw.audit ? { ...raw, ...raw.audit } : (raw || {});
     const ov = a.overlays || a.overlay || {};
-    const dRaw = pick(a, ["deltas", "spectral_deltas", "spectral_delta", "spectral", "indices_delta", "indices"]) || {};
+    const dRaw = pick(a, ["metrics", "deltas", "spectral_deltas", "spectral_delta", "spectral", "indices_delta", "indices"]) || {};
     const deltas = {};
     ["ndvi", "ndwi", "ndbi", "bsi"].forEach(k => {
       const key = Object.keys(dRaw).find(x => x.toLowerCase() === k || x.toLowerCase() === "delta_" + k || x.toLowerCase() === k + "_delta");
@@ -568,6 +650,7 @@
     });
     return {
       raw: a, verdict,
+      narrative: String(pick(a, ["ai_narrative", "reason"]) ?? ""),
       before: toSrc(a.before_img_b64), after: toSrc(a.after_img_b64),
       overlays: { ndvi: toSrc(ov.ndvi), ndwi: toSrc(ov.ndwi), ndbi: toSrc(ov.ndbi), bsi: toSrc(ov.bsi) },
       deltas, cloud: (cloud === null || isNaN(cloud)) ? null : cloud,
@@ -578,7 +661,7 @@
   }
   function existingAudit(p) {
     const c = p.audit || p.latest_audit || p.last_audit;
-    if (c && typeof c === "object" && (c.before_img_b64 || c.sha256 || c.hash || c.overlays || c.deltas)) return c;
+    if (c && typeof c === "object" && (c.before_img_b64 || c.sha256 || c.sha256_hash || c.hash || c.overlays || c.deltas || c.metrics)) return c;
     return null;
   }
 
@@ -589,7 +672,7 @@
   function renderDeltas(a) {
     $("#deltas").innerHTML = Object.keys(DELTA_META).map(k => {
       const v = a ? a.deltas[k] : null;
-      const txt = v === null || v === undefined ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(3);
+      const txt = v === null || v === undefined ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
       return `<div class="flex items-baseline justify-between gap-4 py-5 border-b border-[#2A221F]">
         <div><p class="mono text-xs tracking-[0.22em] text-[#C9A96E]">${DELTA_META[k][0]}</p><p class="text-[#8a7d70] text-sm mt-1">${DELTA_META[k][1]}</p></div>
         <p class="serif text-[1.9rem] font-semibold leading-none" data-v="${v === null || v === undefined ? "" : v}">${txt}</p></div>`;
@@ -608,13 +691,19 @@
   }
 
   function renderAudit(a, p) {
-    const bi = $("#imgBefore"), ai = $("#imgAfter");
+    const bi = $("#imgBefore"), ai = $("#imgAfter"), emp = $("#cmpEmpty");
     renderDeltas(a);
     $("#cloudFree").textContent = a && a.cloud !== null ? a.cloud.toFixed(1) + "%" : "—";
     if (a && a.cloud !== null && fx.countText) fx.countText($("#cloudFree"));
     $("#sceneId").textContent = a && a.scene ? a.scene : "—";
-    const has = a && (a.before || a.after);
-    $("#cmpEmpty").hidden = !!has;
+
+    const narBox = $("#aiNarrativeBox"), narTxt = $("#aiNarrativeText");
+    if (a && a.narrative) { narTxt.textContent = a.narrative; narBox.classList.remove("hidden"); }
+    else { narBox.classList.add("hidden"); }
+
+    const has = !!(a && (a.before || a.after));
+    emp.hidden = has;
+    emp.style.display = has ? "none" : "flex";
     bi.hidden = ai.hidden = $("#handle").hidden = $("#lblBefore").hidden = $("#lblAfter").hidden = !has;
     if (has) {
       bi.src = a.before; setTab("rgb"); ai.src = a.after || a.before;
@@ -626,6 +715,9 @@
     state.tab = "rgb";
     document.querySelectorAll("#tabs .tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === "rgb")));
     renderRail(p, a);
+    renderCostTransparency(p);
+    renderDelayLog(p);
+    renderDisputes(p);
     renderSeal(a);
   }
 
@@ -640,7 +732,7 @@
     const tr = a ? a.tranches : [["Mobilization", 30], ["Execution", 30], ["Survival", 40]].map(([label, pct]) => ({ label, pct, amount: budget * pct / 100, status: "Pending" }));
     const v = $("#verdict");
     if (a && a.verdict) { v.className = "badge badge-" + statusClass(a.verdict); v.textContent = a.verdict; }
-    else { v.className = "badge badge-pending"; v.textContent = a ? "Verdict not supplied" : "Awaiting audit"; }
+    else { v.className = "badge badge-pending"; v.textContent = p.status || "Awaiting audit"; }
     box.innerHTML = `
       <div class="rail" role="img" aria-label="Escrow split: 30 percent mobilization, 30 percent execution, 40 percent survival">
         ${tr.map(t => `<div class="seg-${statusClass(t.status)}" style="width:${t.pct}%"></div>`).join("")}
@@ -654,6 +746,125 @@
             <div class="mt-4"><span class="badge badge-${statusClass(t.status)}">${esc(t.status || "Pending")}</span></div>
           </div>`).join("")}
       </div>`;
+  }
+
+  function renderCostTransparency(p) {
+    const box = $("#costCard");
+    if (!p || !p.cost_estimate) {
+      box.innerHTML = `<p class="eyebrow text-[#7a6a4f] mb-3">AI Cost &amp; Materials Transparency</p><p class="serif text-xl text-[#6b5f55]">Select a contract to inspect its satellite-derived cost benchmark and material breakdown.</p>`;
+      return;
+    }
+    const c = p.cost_estimate;
+    const vCls = c.variance_flag === "BUDGET_INFLATION_ALERT" || c.variance_flag === "UNDERFUNDED_QUALITY_RISK"
+      ? "badge-frozen"
+      : (c.variance_flag === "ALIGNED_WITH_BENCHMARK" ? "badge-released" : "badge-pending");
+    box.innerHTML = `
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <p class="eyebrow text-[#7a6a4f] mb-2">AI Cost &amp; Materials Transparency · ${esc(c.footprint)}</p>
+          <h3 class="display" style="font-size: clamp(1.3rem, 2vw, 1.8rem);">Public Benchmark: ${esc(c.public_cost_band)}</h3>
+        </div>
+        <span class="badge ${vCls}">${esc((c.variance_flag || "BENCHMARK").replace(/_/g, " "))}</span>
+      </div>
+      <p class="serif text-lg text-[#3a302b] mb-6">${esc(c.variance_note)} <span class="text-[#6b5f55]">${esc(c.disclosure_policy || "")}</span></p>
+      <div class="overflow-x-auto border border-[#D5CCC0] bg-[#FAF7F1]">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[#D5CCC0] mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55]">
+              <th class="py-3 px-4">Material / Work Head</th>
+              <th class="py-3 px-4">Approx. Quantity</th>
+              <th class="py-3 px-4">Share</th>
+              <th class="py-3 px-4 text-right">Est. Public Cost Band</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(c.materials || []).map(m => `
+              <tr class="border-b border-[#E7E0D5] last:border-b-0 text-[0.92rem]">
+                <td class="py-3 px-4 font-medium">${esc(m.item)}</td>
+                <td class="py-3 px-4 mono text-xs text-[#6b5f55]">${esc(m.approx_qty)}</td>
+                <td class="py-3 px-4 mono text-xs text-[#6b5f55]">${esc(m.share_pct)}%</td>
+                <td class="py-3 px-4 mono text-xs text-right font-medium">${esc(m.est_cost_band)}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderDelayLog(p) {
+    const logEl = $("#delayLog"), btn = $("#toggleDelayForm");
+    btn.disabled = !p;
+    if (!p) {
+      logEl.innerHTML = `<p class="serif text-xl text-[#6b5f55]">Select a contract to inspect delay justifications or submit a cure-window request.</p>`;
+      return;
+    }
+    const items = Array.isArray(p.delay_justifications) ? p.delay_justifications : [];
+    const headerNote = p.waiting_period_until
+      ? `<p class="mono text-[11px] tracking-[0.16em] uppercase text-[#7a6a4f] mb-4">Active waiting period until ${esc(fmtDate(p.waiting_period_until))} · Compliance: ${esc((p.compliance_flag || "COMPLIANT").replace(/_/g, " "))}</p>`
+      : `<p class="mono text-[11px] tracking-[0.16em] uppercase text-[#6b5f55] mb-4">Compliance status: ${esc((p.compliance_flag || "COMPLIANT").replace(/_/g, " "))} · Next proof due: ${esc(fmtDate(p.next_report_due))}</p>`;
+
+    if (!items.length) {
+      logEl.innerHTML = headerNote + `<p class="serif text-lg text-[#6b5f55]">No delay justifications filed for this contract.</p>`;
+      return;
+    }
+    logEl.innerHTML = headerNote + `<div class="space-y-4">` + items.slice().reverse().map(d => {
+      const tr = d.ai_triage || {};
+      const risk = String(tr.stalling_risk || "PENDING").toUpperCase();
+      const rCls = risk === "HIGH" ? "badge-frozen" : risk === "LOW" ? "badge-released" : "badge-pending";
+      return `<div class="border border-[#D5CCC0] bg-[#FAF7F1] p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="mono text-[11px] tracking-[0.16em] uppercase text-[#6b5f55]">Filed ${esc(fmtDate(d.submitted_at))} · Proof Ref: <strong class="text-[#0D0A09]">${esc(d.proof_ref)}</strong></span>
+          <span class="badge ${rCls}">Stalling Risk: ${esc(risk)}</span>
+        </div>
+        <p class="serif text-lg text-[#0D0A09]">${esc(d.reason)}</p>
+        ${tr.citizen_summary ? `<p class="text-sm text-[#3a302b] mt-2 border-t border-[#E7E0D5] pt-2"><span class="mono text-[10px] uppercase tracking-[0.16em] text-[#7a6a4f] mr-2">${esc(tr.engine || "AI Triage")}:</span>${esc(tr.citizen_summary)}</p>` : ""}
+      </div>`;
+    }).join("") + `</div>`;
+  }
+
+  async function verifyChain() {
+    const b = $("#chainBadge");
+    if (!b) return;
+    try {
+      const res = await api("/api/ledger/verify", {}, 8000);
+      if (res.intact) {
+        b.className = "badge badge-released";
+        b.textContent = `CHAIN INTACT · ${res.audits_checked} AUDITS VERIFIED`;
+      } else {
+        b.className = "badge badge-frozen";
+        b.textContent = `TAMPERING DETECTED (${(res.tampered_records || []).length})`;
+      }
+    } catch (e) {
+      b.className = "badge badge-pending";
+      b.textContent = "Chain check unavailable";
+    }
+  }
+
+  function renderDisputes(p) {
+    const logEl = $("#disputeLog"), btn = $("#toggleDisputeForm");
+    if (!logEl || !btn) return;
+    btn.disabled = !p;
+    if (!p) {
+      logEl.innerHTML = `<p class="serif text-xl text-[#6b5f55]">Select a contract to view or submit citizen ground-truth quality flags.</p>`;
+      return;
+    }
+    const items = Array.isArray(p.disputes) ? p.disputes : [];
+    const cnt = items.length;
+    const statusLine = cnt >= 3
+      ? `<p class="mono text-[11px] tracking-[0.16em] uppercase text-[#A82828] font-medium mb-4">CITIZEN DISPUTE HOLD ACTIVE · ${cnt} flags filed — 40% Survival tranche paused</p>`
+      : `<p class="mono text-[11px] tracking-[0.16em] uppercase text-[#6b5f55] mb-4">${cnt} / 3 citizen flags filed (3 flags auto-pause the 40% Survival tranche)</p>`;
+
+    if (!cnt) {
+      logEl.innerHTML = statusLine + `<p class="serif text-lg text-[#6b5f55]">No quality disputes filed for this contract.</p>`;
+      return;
+    }
+    logEl.innerHTML = statusLine + `<div class="space-y-3">` + items.map(d => `
+      <div class="border border-[#D5CCC0] bg-[#FAF7F1] p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <span class="mono text-[11px] tracking-[0.16em] uppercase text-[#0D0A09] font-medium">${esc(d.issue_type)} · ${esc(d.citizen_name)}</span>
+          <span class="mono text-[10px] tracking-[0.16em] uppercase text-[#6b5f55]">${esc(fmtDate(d.created_at))}</span>
+        </div>
+        <p class="serif text-lg text-[#3a302b]">${esc(d.description)}</p>
+      </div>`).join("") + `</div>`;
   }
 
   function renderSeal(a) {
@@ -713,8 +924,9 @@
       const a = normalize(raw, p);
       state.cache[id] = a;
       scanStop(); state.busy = false;
-      renderAudit(a, p);
+      renderAudit(a, raw.project || p);
       refreshProjects();
+      verifyChain();
     } catch (err) {
       scanStop(); state.busy = false;
       $("#auditErrorMsg").textContent = (err && err.name === "AbortError" ? "The satellite query took longer than four minutes. Try again in a moment." : (err && err.message) || "Unknown error.");
@@ -727,10 +939,71 @@
     if (state.busy) return;
     state.selectedId = id;
     $("#auditError").classList.add("hidden");
+    $("#delayFormWrap").classList.add("hidden");
+    $("#disputeFormWrap").classList.add("hidden");
     const p = state.projects.find(x => String(pid(x)) === String(id));
     renderLedger(); renderDissectionHeader();
     renderAudit(state.cache[id] || null, p);
   }
+
+  /* ---------- delay justification submit ---------- */
+  $("#toggleDelayForm").addEventListener("click", () => {
+    $("#delayFormWrap").classList.toggle("hidden");
+    $("#delayMsg").textContent = "";
+  });
+  $("#delayForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.selectedId) return;
+    const btn = $("#delaySubmit"), msg = $("#delayMsg");
+    btn.disabled = true; msg.textContent = "Submitting & running AI stalling-risk triage…";
+    try {
+      const updated = await api(`/api/projects/${encodeURIComponent(state.selectedId)}/justify-delay`, {
+        method: "POST",
+        body: JSON.stringify({
+          reason: $("#delayReason").value.trim(),
+          proof_ref: $("#delayProof").value.trim(),
+          grace_days: Number($("#delayDays").value) || 14
+        })
+      }, 30000);
+      $("#delayForm").reset();
+      $("#delayFormWrap").classList.add("hidden");
+      msg.textContent = "";
+      renderDelayLog(updated);
+      await refreshProjects();
+    } catch (err) {
+      msg.textContent = (err && err.message) || "Failed to submit delay justification.";
+    } finally { btn.disabled = false; }
+  });
+
+  /* ---------- citizen dispute submit ---------- */
+  $("#toggleDisputeForm").addEventListener("click", () => {
+    $("#disputeFormWrap").classList.toggle("hidden");
+    $("#dispMsg").textContent = "";
+  });
+  $("#disputeForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.selectedId) return;
+    const btn = $("#dispSubmit"), msg = $("#dispMsg");
+    btn.disabled = true; msg.textContent = "Recording citizen ground-truth flag…";
+    try {
+      const updated = await api(`/api/projects/${encodeURIComponent(state.selectedId)}/dispute`, {
+        method: "POST",
+        body: JSON.stringify({
+          citizen_name: $("#dispName").value.trim(),
+          issue_type: $("#dispType").value,
+          description: $("#dispDesc").value.trim()
+        })
+      }, 15000);
+      $("#disputeForm").reset();
+      $("#disputeFormWrap").classList.add("hidden");
+      msg.textContent = "";
+      renderDisputes(updated);
+      renderRail(updated, state.cache[state.selectedId] || null);
+      await refreshProjects();
+    } catch (err) {
+      msg.textContent = (err && err.message) || "Failed to submit dispute.";
+    } finally { btn.disabled = false; }
+  });
 
   /* ---------- projects polling ---------- */
   let fetching = false;
@@ -738,6 +1011,7 @@
     if (fetching) return; fetching = true;
     try {
       const ps = listFrom(await api("/api/projects"));
+      const wasError = !!state.error;
       state.error = ""; state.loaded = true;
       const sig = JSON.stringify(ps);
       const changed = sig !== state.sig;
@@ -745,11 +1019,16 @@
       ps.forEach(p => { const id = pid(p); const ex = existingAudit(p); if (ex && !state.cache[id]) state.cache[id] = normalize(ex, p); });
       const had = state.selectedId;
       if (!ps.find(x => String(pid(x)) === String(state.selectedId))) state.selectedId = ps.length ? pid(ps[0]) : null;
-      if (changed || had !== state.selectedId || state.error) {
+      if (changed || had !== state.selectedId || wasError) {
+        const sel = ps.find(x => String(pid(x)) === String(state.selectedId));
         renderKPIs(); renderLedger(); renderDissectionHeader();
-        if (had !== state.selectedId) renderAudit(state.cache[state.selectedId] || null, ps.find(x => String(pid(x)) === String(state.selectedId)));
-        else if (!state.cache[state.selectedId]) renderRail(ps.find(x => String(pid(x)) === String(state.selectedId)), null);
-        else renderRail(ps.find(x => String(pid(x)) === String(state.selectedId)), state.cache[state.selectedId]);
+        if (had !== state.selectedId) renderAudit(state.cache[state.selectedId] || null, sel);
+        else {
+          renderRail(sel, state.cache[state.selectedId] || null);
+          renderCostTransparency(sel);
+          renderDelayLog(sel);
+          renderDisputes(sel);
+        }
       }
       $("#syncStamp").textContent = "Last sync " + new Date().toLocaleTimeString("en-GB");
     } catch (e) {
@@ -773,7 +1052,7 @@
     setTimeout(() => { b.textContent = "Copy hash"; }, 1800);
   });
 
-  /* ---------- PDF export (strictly from the live API payload) ---------- */
+  /* ---------- PDF export ---------- */
   $("#exportPdf").addEventListener("click", () => {
     const a = state.cache[state.selectedId];
     const p = state.projects.find(x => String(pid(x)) === String(state.selectedId));
@@ -800,8 +1079,9 @@
       doc.text(title, M, y); y += title.length * 8 + 2;
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(60, 48, 43);
       [["Agency", p.agency_name], ["Contractor", p.contractor_name], ["Budget", "INR " + new Intl.NumberFormat("en-IN").format(Math.round(num(p.budget_inr)))],
+       ["Public Cost Band", (p.cost_estimate && p.cost_estimate.public_cost_band) || "—"],
        ["Audit type", p.audit_type], ["Window", fmtDate(p.before_date) + " to " + fmtDate(p.after_date)], ["Verdict", a.verdict || "Not supplied"]]
-        .forEach(([k, v]) => { doc.setFont("helvetica", "bold"); doc.text(k, M, y); doc.setFont("helvetica", "normal"); doc.text(String(v ?? "—"), M + 32, y); y += 6; });
+        .forEach(([k, v]) => { doc.setFont("helvetica", "bold"); doc.text(k, M, y); doc.setFont("helvetica", "normal"); doc.text(String(v ?? "—"), M + 36, y); y += 6; });
       y += 3; rule();
 
       label("Spectral change (after minus before)");
@@ -810,7 +1090,7 @@
       Object.keys(DELTA_META).forEach((k, i) => {
         const v = a.deltas[k];
         doc.setFont("helvetica", "bold"); doc.text(DELTA_META[k][0], M + i * dw, y + 2);
-        doc.setFont("helvetica", "normal"); doc.text(v === null ? "n/a" : (v > 0 ? "+" : v < 0 ? "-" : "") + Math.abs(v).toFixed(3), M + i * dw, y + 9);
+        doc.setFont("helvetica", "normal"); doc.text(v === null ? "n/a" : (v > 0 ? "+" : v < 0 ? "-" : "") + Math.abs(v).toFixed(2) + "%", M + i * dw, y + 9);
       });
       y += 18; rule();
 
@@ -859,8 +1139,7 @@
     els.forEach(e => io.observe(e));
   })();
 
-
-  /* ---------- text motion: masked headlines, eyebrows, scrubbed lead, count-ups, ledger stagger ---------- */
+  /* ---------- text motion ---------- */
   (function textMotion() {
     const reduce = (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) || !("IntersectionObserver" in window);
     fx.reduce = reduce;
@@ -868,7 +1147,6 @@
     const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
     const io = new IntersectionObserver(en => en.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.2, rootMargin: "0px 0px -8% 0px" });
 
-    // Headlines: each line is a mask; words rise from beneath it in sequence
     document.querySelectorAll("#escrow h2.display, #dissection h2.display, #proof h2.display, #escrow h3.display, #proof h3.display").forEach(el => {
       const label = el.textContent.replace(/\s+/g, " ").trim();
       let idx = 0;
@@ -877,17 +1155,12 @@
       el.innerHTML = lines.map(l => '<span class="ln" aria-hidden="true">' + l.replace(/\s+/g, " ").trim().split(" ").map(w => '<span class="w" style="--i:' + (idx++) + '">' + w + "</span>").join(" ") + "</span>").join("");
       el.classList.add("split"); io.observe(el);
     });
-
-    // Eyebrows: fade in while the tracking tightens
     document.querySelectorAll("#escrow .eyebrow, #dissection .eyebrow, #proof .eyebrow").forEach(el => {
       if (el.closest("#auditError")) return;
       el.classList.add("ey"); io.observe(el);
     });
-
-    // Supporting copy: soft rise out of a blur
     document.querySelectorAll("#proof .grid p.serif").forEach((el, i) => { el.classList.add("fx"); el.style.setProperty("--d", (i * 120) + "ms"); io.observe(el); });
 
-    // Lead paragraph: words light up as you scroll through it
     const scrubs = [];
     document.querySelectorAll("#escrow .reveal > p.serif").forEach(el => {
       const words = el.textContent.trim().split(/\s+/);
@@ -907,7 +1180,6 @@
     window.addEventListener("resize", onScroll);
     runScrub();
 
-    // Count-ups
     const ease = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
     function animate(el, to, dec, pre, suf, comma, dur) {
       const t0 = performance.now();
@@ -930,13 +1202,12 @@
       box.querySelectorAll("[data-v]").forEach(el => {
         const v = Number(el.dataset.v);
         if (el.dataset.v === "" || !isFinite(v) || v === 0) return;
-        animate(el, Math.abs(v), 3, v > 0 ? "+" : "−", "", false, 1400);
+        animate(el, Math.abs(v), 2, v > 0 ? "+" : "−", "%", false, 1400);
       });
     };
     const kio = new IntersectionObserver(en => { if (en[0].isIntersecting) { fx.kpiSeen = true; kio.disconnect(); document.querySelectorAll("#kpis .kpi-num").forEach(fx.countText); } }, { threshold: 0.35 });
     kio.observe($("#kpis"));
 
-    // Ledger rows: rise one after another the first time the ledger is seen
     fx.playRows = () => {
       if (fx.rowsPlayed) return;
       const rows = Array.from(document.querySelectorAll("#ledger .ledger-row.pre"));
@@ -949,14 +1220,13 @@
     lio.observe($("#ledger"));
   })();
 
-  /* ---------- scroll graphics: contours / orbit / sealing chain ---------- */
+  /* ---------- scroll graphics ---------- */
   (function scrollGraphics() {
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const NS = "http://www.w3.org/2000/svg";
     const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
     const secE = $("#escrow"), secD = $("#dissection"), secP = $("#proof");
 
-    // 1. Terrain contours — drawn ring by ring, drifting and turning as you scroll
     const cG = $("#contourG"), cWrap = $("#gfxContours"), rings = [];
     if (cG) {
       for (let i = 0; i < 11; i++) {
@@ -968,27 +1238,20 @@
           d += (k ? "L" : "M") + (400 + Math.cos(a) * r).toFixed(1) + " " + (400 + Math.sin(a) * r).toFixed(1);
         }
         const path = document.createElementNS(NS, "path");
-        path.setAttribute("d", d + "Z");
-        path.setAttribute("pathLength", "1");
-        path.setAttribute("stroke", "#C9A96E");
-        path.setAttribute("stroke-width", i % 4 === 0 ? "1.5" : "1");
-        path.setAttribute("stroke-opacity", (0.95 - i * 0.05).toFixed(2));
-        path.setAttribute("vector-effect", "non-scaling-stroke");
+        path.setAttribute("d", d + "Z"); path.setAttribute("pathLength", "1");
+        path.setAttribute("stroke", "#C9A96E"); path.setAttribute("stroke-width", i % 4 === 0 ? "1.5" : "1");
+        path.setAttribute("stroke-opacity", (0.95 - i * 0.05).toFixed(2)); path.setAttribute("vector-effect", "non-scaling-stroke");
         path.style.strokeDasharray = "1"; path.style.strokeDashoffset = "1";
         cG.appendChild(path); rings.push(path);
       }
     }
 
-    // 2. Orbit — satellite travels its path; trail and scan line follow scroll
     const trail = $("#orbitTrail"), sat = $("#sat"), scan = $("#scanLine");
     const orbitLen = trail && trail.getTotalLength ? trail.getTotalLength() : 0;
-
-    // 3. Sealing chain — blocks fill and link one after another
     const blocks = Array.from(document.querySelectorAll(".chain-b")), links = Array.from(document.querySelectorAll(".chain-l")), check = $("#chainCheck");
 
     const progress = (el) => { const r = el.getBoundingClientRect(); return clamp((window.innerHeight * 0.8 - r.top) / (r.height * 0.6)); };
     const fullPass = (el) => { const r = el.getBoundingClientRect(), vh = window.innerHeight; return clamp((vh - r.top) / (r.height + vh)); };
-
     const cur = { c: 0, o: 0, s: 0, k: 0 }, tgt = { c: 0, o: 0, s: 0, k: 0 };
     let raf = 0;
 
@@ -1002,17 +1265,12 @@
       rings.forEach((p, i) => { p.style.strokeDashoffset = String(1 - clamp(cur.c * 1.7 - i * 0.075)); });
       if (cWrap) cWrap.style.transform = "translateY(" + (-cur.c * 80).toFixed(1) + "px)";
       if (cG) cG.setAttribute("transform", "rotate(" + (cur.c * 16).toFixed(2) + " 400 400)");
-
       if (trail && orbitLen) {
         trail.style.strokeDashoffset = String(1 - cur.o);
         const pt = trail.getPointAtLength(orbitLen * cur.o);
         sat.setAttribute("transform", "translate(" + pt.x.toFixed(1) + " " + pt.y.toFixed(1) + ")");
       }
-      if (scan) {
-        scan.style.top = (cur.s * 100).toFixed(2) + "%";
-        scan.style.opacity = (Math.sin(cur.s * Math.PI) * 0.9).toFixed(2);
-      }
-
+      if (scan) { scan.style.top = (cur.s * 100).toFixed(2) + "%"; scan.style.opacity = (Math.sin(cur.s * Math.PI) * 0.9).toFixed(2); }
       const q = cur.k * 5;
       blocks.forEach((b, i) => { b.setAttribute("fill-opacity", clamp(q - i).toFixed(3)); });
       links.forEach((l, i) => { l.style.strokeDashoffset = String(1 - clamp((q - i - 0.5) / 0.5)); });
@@ -1029,22 +1287,16 @@
     }
     function onScroll() { measure(); if (!raf) raf = requestAnimationFrame(tick); }
 
-    if (reduce) {
-      cur.c = cur.o = cur.k = 1; cur.s = 0;
-      apply();
-      if (scan) scan.style.display = "none";
-      return;
-    }
+    if (reduce) { cur.c = cur.o = cur.k = 1; cur.s = 0; apply(); if (scan) scan.style.display = "none"; return; }
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    // Re-measure as the ledger and audit panels change page height
     if ("ResizeObserver" in window) { const ro = new ResizeObserver(onScroll); [secE, secD, secP].forEach(e => e && ro.observe(e)); }
     onScroll();
   })();
 
   /* ---------- boot ---------- */
   renderKPIs(); renderLedger(); renderDissectionHeader(); renderAudit(null, null);
-  checkHealth(); refreshProjects();
+  checkHealth(); refreshProjects(); verifyChain();
   setInterval(refreshProjects, 10000);
   setInterval(checkHealth, 20000);
 })();

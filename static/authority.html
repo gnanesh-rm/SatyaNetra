@@ -273,7 +273,7 @@
             <input class="fld" id="fBudget" name="budget_inr" type="text" inputmode="numeric" autocomplete="off" placeholder="25,00,00,000">
           </div>
           <div>
-            <label class="lbl" for="fType">Audit type</label>
+            <label class="lbl" for="fType">Construction medium</label>
             <select class="fld" id="fType" name="audit_type"></select>
           </div>
         </div>
@@ -294,6 +294,18 @@
           <p id="bboxRead" class="mono text-[12px] leading-relaxed text-[#3a302b]">Draw a rectangle on the map to mark the site.</p>
           <p id="bboxWarn" class="text-[0.9rem] text-[#7d1c1c] mt-2 hidden"></p>
           <button type="button" id="clearBox" class="pill pill-ink pill-sm mt-4" disabled>Clear rectangle</button>
+        </div>
+
+        <!-- AI GENESIS TARGET LOCK & COST BENCHMARK (READ-ONLY) -->
+        <div id="genesisPanel" class="hidden border border-[#0D0A09] bg-[#FAF7F1] p-5 space-y-4" aria-live="polite">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#D5CCC0] pb-3">
+            <span class="mono text-[10px] tracking-[0.22em] uppercase font-medium text-[#0D0A09]">AI Genesis Target Lock • Read-Only</span>
+            <span id="genEngine" class="mono text-[10px] tracking-[0.16em] uppercase text-[#7a6a4f]">Analyzing site…</span>
+          </div>
+          <div id="genAlerts" class="hidden space-y-2"></div>
+          <div id="genBody" class="space-y-4 text-[0.9rem] text-[#3a302b]">
+            <p class="mono text-[11px] tracking-[0.14em] uppercase text-[#6b5f55]">Querying Sentinel-2 baseline &amp; CPWD cost benchmarks…</p>
+          </div>
         </div>
 
         <div id="formMsg" class="msg hidden" role="alert"></div>
@@ -369,7 +381,7 @@
     </div>
 
     <div id="auditError" class="hidden mt-10 border border-[#A82828] p-6" role="alert">
-      <p class="mono text-[12px] tracking-[0.2em] uppercase text-[#D96B6B] mb-3">The audit did not complete</p>
+      <p class="eyebrow text-[#D96B6B] mb-3">The audit did not complete</p>
       <p id="auditErrorMsg" class="serif text-xl leading-snug text-[#E6DFD2]"></p>
     </div>
 
@@ -469,12 +481,13 @@
 (() => {
   "use strict";
   const API_BASE = window.location.origin.startsWith("http") ? window.location.origin : "http://localhost:8000";
-  /* Audit types sent as `audit_type`. Edit this list if your backend expects other identifiers. */
   const AUDIT_TYPES = [
-    ["construction", "Construction and built-up"],
-    ["road", "Road works"],
-    ["afforestation", "Afforestation and green cover"],
-    ["water_body", "Water body and desilting"]
+    ["road", "Highway / Road Construction"],
+    ["dam", "Dam / Reservoir Impoundment"],
+    ["water", "Lake / Wetland Restoration"],
+    ["vegetation", "Afforestation / Green Belt"],
+    ["encroachment", "Anti-Encroachment Zone"],
+    ["all", "Multi-Spectrum Civic Asset"]
   ];
 
   /* ---------- helpers ---------- */
@@ -563,6 +576,9 @@
     }
     box.innerHTML = ps.map(p => {
       const id = pid(p), st = projectStatus(p), cls = statusClass(st), sel = String(id) === String(state.selectedId);
+      const flag = p.compliance_flag && p.compliance_flag !== "COMPLIANT"
+        ? `<span class="badge ${p.compliance_flag.includes("AUTO_FLAGGED") || p.compliance_flag.includes("DISPUTE") ? "badge-frozen" : "badge-pending"}">${esc(p.compliance_flag.replace(/_/g, " "))}</span>`
+        : "";
       return `<article class="dl-row ${sel ? "is-sel" : ""}" data-id="${esc(id)}">
         <div class="min-w-0">
           <h4 class="serif text-[1.45rem] font-semibold leading-[1.1]">${esc(p.project_name || "Untitled project")}</h4>
@@ -570,7 +586,7 @@
         </div>
         <div class="text-[0.95rem] leading-snug"><p class="font-medium">${esc(p.agency_name || "—")}</p><p class="text-[#8a7d70] mt-1">${esc(p.contractor_name || "—")}</p></div>
         <p class="serif text-[1.3rem] font-semibold">${esc(inrCompact(p.budget_inr))}</p>
-        <div><span class="badge badge-${cls}">${esc(st)}</span></div>
+        <div class="flex flex-wrap gap-2"><span class="badge badge-${cls}">${esc(st)}</span>${flag}</div>
         <div class="md:text-right"><button class="pill pill-gold pill-sm" data-act="audit" ${state.busy ? "disabled" : ""}>Audit</button></div>
       </article>`;
     }).join("");
@@ -600,7 +616,7 @@
   function normalize(raw, p) {
     const a = raw && typeof raw.audit === "object" && raw.audit ? { ...raw, ...raw.audit } : (raw || {});
     const ov = a.overlays || a.overlay || {};
-    const dRaw = pick(a, ["deltas", "spectral_deltas", "spectral_delta", "spectral", "indices_delta", "indices"]) || {};
+    const dRaw = pick(a, ["metrics", "deltas", "spectral_deltas", "spectral_delta", "spectral", "indices_delta", "indices"]) || {};
     const deltas = {};
     ["ndvi", "ndwi", "ndbi", "bsi"].forEach(k => {
       const key = Object.keys(dRaw).find(x => x.toLowerCase() === k || x.toLowerCase() === "delta_" + k || x.toLowerCase() === k + "_delta");
@@ -637,7 +653,7 @@
   }
   function existingAudit(p) {
     const c = p.audit || p.latest_audit || p.last_audit;
-    if (c && typeof c === "object" && (c.before_img_b64 || c.sha256 || c.hash || c.overlays || c.deltas)) return c;
+    if (c && typeof c === "object" && (c.before_img_b64 || c.sha256 || c.sha256_hash || c.hash || c.overlays || c.deltas || c.metrics)) return c;
     return null;
   }
 
@@ -646,7 +662,7 @@
   function renderDeltas(a) {
     $("#deltas").innerHTML = Object.keys(DELTA_META).map(k => {
       const v = a ? a.deltas[k] : null;
-      const txt = v === null || v === undefined ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(3);
+      const txt = v === null || v === undefined ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
       return `<div class="flex items-baseline justify-between gap-4 py-5 border-b border-[#2A221F]">
         <div><p class="mono text-xs tracking-[0.22em] text-[#C9A96E]">${DELTA_META[k][0]}</p><p class="text-[#8a7d70] text-sm mt-1">${DELTA_META[k][1]}</p></div>
         <p class="serif text-[1.9rem] font-semibold leading-none" data-v="${v === null || v === undefined ? "" : v}">${txt}</p></div>`;
@@ -663,13 +679,14 @@
   }
 
   function renderAudit(a, p) {
-    const bi = $("#imgBefore"), ai = $("#imgAfter");
+    const bi = $("#imgBefore"), ai = $("#imgAfter"), emp = $("#cmpEmpty");
     renderDeltas(a);
     $("#cloudFree").textContent = a && a.cloud !== null ? a.cloud.toFixed(1) + "%" : "—";
     if (a && a.cloud !== null && fx.countText) fx.countText($("#cloudFree"));
     $("#sceneId").textContent = a && a.scene ? a.scene : "—";
-    const has = a && (a.before || a.after);
-    $("#cmpEmpty").hidden = !!has;
+    const has = !!(a && (a.before || a.after));
+    emp.hidden = has;
+    emp.style.display = has ? "none" : "flex";
     bi.hidden = ai.hidden = $("#handle").hidden = $("#lblBefore").hidden = $("#lblAfter").hidden = !has;
     if (has) {
       bi.src = a.before; ai.src = a.after || a.before;
@@ -809,8 +826,10 @@
     } finally { fetching = false; }
   }
 
-  /* ---------- registration form ---------- */
+  /* ---------- registration form + AI Genesis Target Lock ---------- */
   let bbox = null;       // [west, south, east, north]
+  let lockedTargets = null;
+  let genesisTimer = null;
   let map = null, drawn = null;
 
   const typeSel = $("#fType");
@@ -835,8 +854,106 @@
     const el = $("#fBudget"), digits = el.value.replace(/[^\d]/g, "");
     el.value = digits ? new Intl.NumberFormat("en-IN").format(Number(digits)) : "";
     renderSplit();
+    scheduleGenesisCheck();
   });
+  $("#fType").addEventListener("change", scheduleGenesisCheck);
+  $("#fBefore").addEventListener("change", scheduleGenesisCheck);
+  $("#fAgency").addEventListener("input", scheduleGenesisCheck);
+  $("#fContractor").addEventListener("input", scheduleGenesisCheck);
   renderSplit();
+
+  function scheduleGenesisCheck() {
+    clearTimeout(genesisTimer);
+    if (!bbox) {
+      lockedTargets = null;
+      $("#genesisPanel").classList.add("hidden");
+      return;
+    }
+    genesisTimer = setTimeout(runGenesisCheck, 450);
+  }
+
+  async function runGenesisCheck() {
+    if (!bbox) return;
+    const panel = $("#genesisPanel"), alertsEl = $("#genAlerts"), bodyEl = $("#genBody"), engEl = $("#genEngine");
+    panel.classList.remove("hidden");
+    alertsEl.classList.add("hidden");
+    engEl.textContent = "Computing site baseline…";
+    bodyEl.innerHTML = `<p class="mono text-[11px] tracking-[0.14em] uppercase text-[#6b5f55]">Pulling Sentinel-2 reflectance, spatial overlap &amp; CPWD cost band…</p>`;
+
+    const baseDate = $("#fBefore").value || new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+    try {
+      const data = await api("/api/projects/genesis-check", {
+        method: "POST",
+        body: JSON.stringify({
+          bbox,
+          medium: $("#fType").value,
+          baseline_date: baseDate,
+          budget_inr: parseBudget() || null,
+          agency_name: $("#fAgency").value.trim() || null,
+          contractor_name: $("#fContractor").value.trim() || null
+        })
+      }, 60000);
+
+      const prof = data.target_profile || {};
+      const cost = data.cost_estimate || {};
+      const brief = data.ai_brief || {};
+      const overlaps = data.overlap_warnings || [];
+      const trust = data.contractor_trust || {};
+      lockedTargets = prof.locked_thresholds || null;
+
+      engEl.textContent = brief.engine || "Deterministic Policy Engine";
+
+      const allAlerts = [...overlaps, ...(prof.genesis_warnings || [])];
+      if (cost.variance_flag === "BUDGET_INFLATION_ALERT" || cost.variance_flag === "UNDERFUNDED_QUALITY_RISK") {
+        allAlerts.push(`${cost.variance_flag.replace(/_/g, " ")}: ${cost.variance_note}`);
+      }
+      if (allAlerts.length) {
+        alertsEl.innerHTML = allAlerts.map(a =>
+          `<div class="border border-[#A82828] bg-[#FFF5F5] px-3 py-2 text-[0.82rem] text-[#7d1c1c] font-medium">${esc(a)}</div>`
+        ).join("");
+        alertsEl.classList.remove("hidden");
+      }
+
+      const bm = prof.baseline_means || {};
+      const rules = Object.entries(prof.locked_thresholds || {})
+        .map(([k, v]) => `${k.replace("_", " ").toUpperCase()} ${Number(v) >= 0 ? "+" : ""}${v}%`)
+        .join("  ·  ");
+
+      bodyEl.innerHTML = `
+        <div class="grid grid-cols-4 gap-2 border border-[#D5CCC0] bg-[#F4F0E8] p-3 text-center">
+          <div><p class="mono text-[9px] uppercase text-[#6b5f55]">Base NDVI</p><p class="mono text-xs font-medium mt-1">${bm.ndvi ?? "—"}%</p></div>
+          <div><p class="mono text-[9px] uppercase text-[#6b5f55]">Base NDWI</p><p class="mono text-xs font-medium mt-1">${bm.ndwi ?? "—"}%</p></div>
+          <div><p class="mono text-[9px] uppercase text-[#6b5f55]">Base NDBI</p><p class="mono text-xs font-medium mt-1">${bm.ndbi ?? "—"}%</p></div>
+          <div><p class="mono text-[9px] uppercase text-[#6b5f55]">Base BSI</p><p class="mono text-xs font-medium mt-1">${bm.bsi ?? "—"}%</p></div>
+        </div>
+        <div>
+          <p class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55]">Locked Pass/Fail Bar (Non-Editable)</p>
+          <p class="mono text-[11px] text-[#0D0A09] mt-1">${esc(rules || prof.summary || "Standard multi-spectrum thresholds")}</p>
+        </div>
+        <div>
+          <p class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55]">Expected Physical Trajectory</p>
+          <p class="serif text-[1.02rem] leading-snug text-[#0D0A09] mt-1">${esc(brief.expected_trajectory || prof.summary || "")}</p>
+        </div>
+        <div class="border-t border-[#D5CCC0] pt-3 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <p class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55]">Public AI Cost Band (${esc(cost.footprint || "")})</p>
+            <p class="serif text-xl font-semibold text-[#0D0A09] mt-0.5">${esc(cost.public_cost_band || "—")}</p>
+          </div>
+          <span class="badge ${cost.variance_flag === "BUDGET_INFLATION_ALERT" ? "badge-frozen" : cost.variance_flag === "ALIGNED_WITH_BENCHMARK" ? "badge-released" : "badge-pending"}">${esc((cost.variance_flag || "BENCHMARK").replace(/_/g, " "))}</span>
+        </div>
+        ${trust.contractor_name ? `
+        <div class="border-t border-[#D5CCC0] pt-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="mono text-[10px] tracking-[0.18em] uppercase text-[#6b5f55]">Contractor Trust Score</p>
+            <p class="text-[0.85rem] text-[#0D0A09] mt-0.5">${esc(trust.reason || "")}</p>
+          </div>
+          <span class="badge ${trust.blacklisted ? "badge-frozen" : trust.risk_tier === "WATCHLIST" ? "badge-pending" : "badge-released"}">${esc(trust.trust_score)}/100 · ${esc(trust.risk_tier)}</span>
+        </div>` : ""}`;
+    } catch (err) {
+      engEl.textContent = "Check unavailable";
+      bodyEl.innerHTML = `<p class="text-[0.85rem] text-[#7d1c1c]">${esc((err && err.message) || "Could not run genesis check.")}</p>`;
+    }
+  }
 
   function areaKm2(b) {
     const [w, s, e, n] = b, midLat = (s + n) / 2 * Math.PI / 180;
@@ -845,7 +962,11 @@
   function setBBox(bounds) {
     const read = $("#bboxRead"), warn = $("#bboxWarn"), clear = $("#clearBox"), hint = $("#mapHint");
     if (!bounds) {
-      bbox = null; read.textContent = "Draw a rectangle on the map to mark the site."; warn.classList.add("hidden"); clear.disabled = true; hint.hidden = false; return;
+      bbox = null; lockedTargets = null;
+      read.textContent = "Draw a rectangle on the map to mark the site.";
+      warn.classList.add("hidden"); clear.disabled = true; hint.hidden = false;
+      $("#genesisPanel").classList.add("hidden");
+      return;
     }
     const r = (v) => Math.round(v * 1e6) / 1e6;
     bbox = [r(bounds.getWest()), r(bounds.getSouth()), r(bounds.getEast()), r(bounds.getNorth())];
@@ -853,6 +974,7 @@
     read.textContent = "W " + bbox[0].toFixed(5) + "   S " + bbox[1].toFixed(5) + "   E " + bbox[2].toFixed(5) + "   N " + bbox[3].toFixed(5) + "   ≈ " + (km2 < 10 ? km2.toFixed(2) : km2.toFixed(1)) + " km²";
     if (km2 > 2500) { warn.textContent = "This site is very large. Audits over a wide area can be slow and less precise. Consider drawing a tighter rectangle."; warn.classList.remove("hidden"); } else warn.classList.add("hidden");
     clear.disabled = false; hint.hidden = true;
+    scheduleGenesisCheck();
   }
   $("#clearBox").addEventListener("click", () => { if (drawn) drawn.clearLayers(); setBBox(null); });
 
@@ -873,7 +995,8 @@
       audit_type: $("#fType").value,
       before_date: $("#fBefore").value,
       after_date: $("#fAfter").value,
-      bbox: bbox
+      bbox: bbox,
+      locked_targets: lockedTargets
     };
     const errs = [];
     if (!v.project_name) errs.push("Enter a project name.");
@@ -912,7 +1035,7 @@
     map = L.map("map", { zoomControl: false, minZoom: 3, worldCopyJump: true }).setView([20.5937, 78.9629], 5);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 19, attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics"
+      maxNativeZoom: 17, maxZoom: 18, attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics"
     }).addTo(map);
 
     drawn = new L.FeatureGroup().addTo(map);
@@ -945,8 +1068,8 @@
           const it = list[Number(b.dataset.i)];
           if (it.boundingbox && it.boundingbox.length === 4) {
             const [s, n, w, e] = it.boundingbox.map(Number);
-            map.fitBounds([[s, w], [n, e]], { maxZoom: 17 });
-          } else map.setView([Number(it.lat), Number(it.lon)], 15);
+            map.fitBounds([[s, w], [n, e]], { maxZoom: 14 });
+          } else map.setView([Number(it.lat), Number(it.lon)], 14);
           res.classList.add("hidden");
         };
       } catch (err) { res.innerHTML = "<p>Place search is unavailable right now. Pan and zoom the map by hand instead.</p>"; }
@@ -1040,7 +1163,7 @@
       box.querySelectorAll("[data-v]").forEach(el => {
         const v = Number(el.dataset.v);
         if (el.dataset.v === "" || !isFinite(v) || v === 0) return;
-        animate(el, Math.abs(v), 3, v > 0 ? "+" : "−", "", false, 1400);
+        animate(el, Math.abs(v), 2, v > 0 ? "+" : "−", "%", false, 1400);
       });
     };
     fx.playRows = () => {
@@ -1129,7 +1252,6 @@
     if (!("IntersectionObserver" in window)) { els.forEach(e => e.classList.add("in")); return; }
     const io = new IntersectionObserver(en => en.forEach(x => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { threshold: 0.02 });
     els.forEach(e => io.observe(e));
-    // Safety net: never leave a section invisible if the observer does not fire
     setTimeout(() => els.forEach(e => { const r = e.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > 0) e.classList.add("in"); }), 1500);
   })();
 
